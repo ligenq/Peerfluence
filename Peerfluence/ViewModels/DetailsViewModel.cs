@@ -1269,7 +1269,8 @@ public sealed class DetailsViewModel : ViewModelBase, IDisposable
             // again at the new path believing it holds nothing, having left the download behind.
             // MoveStorageAsync, added in PeerSharp 4.0, moves the files and continues - and puts
             // back what it moved if it fails partway, so the torrent is never split across two
-            // directories.
+            // directories. Since PeerSharp 5.4.1 that holds across a crash mid-move too: session
+            // persistence records the move and finishes or undoes it on the next start.
             bool hasData = torrent.FinishedBytes > 0;
             if (hasData)
             {

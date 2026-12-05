@@ -6,7 +6,7 @@
 
   <PropertyGroup>
     <!-- Kept in one place so the projects do not drift to different package versions. -->
-    <PeerSharpPackageVersion>5.4.0</PeerSharpPackageVersion>
+    <PeerSharpPackageVersion>5.4.1</PeerSharpPackageVersion>
     <!-- Production builds use the published package. Opt into a sibling engine checkout with
          -p:UseLocalPeerSharp=true, or in Directory.Build.props.user, optionally overriding
          PeerSharpProjectPath. -->
