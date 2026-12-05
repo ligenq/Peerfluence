@@ -181,7 +181,8 @@ a proxy only the URLs themselves can be checked. The MCP settings tool accepts t
 PeerSharp 5.3.0's faster downloading from and seeding to fast peers, faster rechecks and blocklist
 loading, v2-only seeding fixes, and protocol/lifecycle fixes apply through the existing engine
 integration. Session persistence uses PeerSharp's implementation directly. Downloading can use
-more memory at its peak than it did before 5.3.0.
+more memory at its peak than it did before 5.3.0. PeerSharp 5.4.1 finishes or undoes a storage
+move interrupted by a crash on the next start, so a torrent is never left split across two folders.
 
 For I2P, enable **I2P** in Security and privacy and enter the SAM router host and port
 (default `127.0.0.1:7656`). A running I2P router with SAM enabled is required. Restart Peerfluence
@@ -198,9 +199,24 @@ press **Start** to select their certificate again. The certificate is given to t
 torrent, so its downloaded files, progress, file selections and per-torrent limits are untouched,
 and one that was not issued for the torrent is refused in the dialog so it can be corrected.
 
-Settings apply and persist as they are changed; there is no Save button. Reset restores
+A completion action that is a `.bat` or `.cmd` script runs through `cmd.exe`, which cannot be
+given a quote, a percent sign or a line break safely. An action whose own program path or arguments
+contain one is flagged in Settings as it is written; one whose torrent's details would put one on
+the command line is not run, and says which torrent and character. Use a `.ps1` script or a
+program for those. A failed completion action stays on screen until dismissed, and repeats of the
+same failure are counted in one notification rather than stacked.
+
+Settings apply and persist as they are changed; there is no Save button. The download folder
+and the remote-control port, username and password are handed over when the field is left, Enter
+is pressed or the window loses focus, because what they hold is acted on at once. Reset restores
 the defaults. In simple mode the screen shows only the download folder and appearance —
 the rest is hidden rather than turned off, and comes back with advanced mode.
+
+A torrent with several files gets a folder of its own, named after it, inside the folder it is
+added to: the download folder, a category's folder, or one chosen in the add dialog. A torrent
+with a single file goes directly in that folder. A magnet is placed in the folder and moved into
+a folder of its own once its metadata names it; the add dialog says so under the folder while it
+waits. A new download folder applies to torrents added from then on.
 
 Default data locations use the operating system's application-data and Downloads folders.
 On Linux, the configured XDG Downloads directory is honored. Typical Windows locations are:
@@ -217,13 +233,21 @@ testing.
 
 Peerfluence can answer the Transmission RPC protocol at `/transmission/rpc`, so Sonarr, Radarr
 and other tools written for Transmission can add, start, stop, move and remove torrents and read
-their progress. Turn it on under Settings → Remote control; changes take effect the next time
-Peerfluence starts. The default port is Transmission's own, 9091.
+their progress. Turn it on under Settings → Remote control. Changes apply as soon as they are
+saved, with no restart: the tab shows where it is listening, or why it could not, such as a port
+another program holds. The default port is Transmission's own, 9091.
 
 It listens only on this machine unless **Reachable from other machines** is on, and then only
-with a username and password set; without them it does not start. `session-set` applies the
-global download and upload limits (`speed-limit-down`, `speed-limit-up` and their `-enabled`
-flags, in KiB/s) and ignores session fields it does not support.
+with both a username and a password set; without them it does not start, and the tab names the
+one that is missing. On Windows, answering other machines needs a URL reservation made once by an
+administrator; the tab shows the exact `netsh` command for the port and account, with a button
+to copy it. `session-set` applies the global download and upload limits (`speed-limit-down`,
+`speed-limit-up` and their `-enabled` flags, in KiB/s) and ignores session fields it does not
+support.
+
+Torrents are laid out as Transmission clients expect, at `downloadDir` joined with the torrent's
+name: `torrent-add` with a `download-dir` puts a multi-file torrent in a folder of its own there
+and a single file directly in it.
 
 ## MCP Integration
 
@@ -404,13 +428,13 @@ The Debian package registers the application launcher, `.torrent` MIME handler, 
 architecture with `clang` and `zlib1g-dev` installed:
 
 ```shell
-./ReleasePackaging/build-linux.sh --version 2.3.0 --rid linux-x64
+./ReleasePackaging/build-linux.sh --version 2.4.0 --rid linux-x64
 ```
 
 Build a Velopack release:
 
 ```powershell
-.\ReleasePackaging\build-velopack.ps1 -Version 2.3.0
+.\ReleasePackaging\build-velopack.ps1 -Version 2.4.0
 ```
 
 The script publishes the app, creates the Velopack release, and writes artifacts to
