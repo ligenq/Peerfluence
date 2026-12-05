@@ -28,6 +28,12 @@ public interface ITorrentService
     Task<ITorrent> AddTorrentFromUrlAsync(string url, AddTorrentOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads a .torrent from an http address or a local path without adding it, so a caller can
+    /// decide where it goes from what it is called.
+    /// </summary>
+    Task<TorrentFile> LoadTorrentAsync(string source, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gives a stopped SSL torrent its certificate, which it keeps a copy of, so the caller may
     /// dispose this one. The torrent stays stopped.
     /// </summary>

@@ -120,7 +120,7 @@
                     <StackPanel Spacing="{StaticResource SpacingMedium}">
                         <TextBlock Text="{m:L Settings_DownloadFolder}" Opacity="{StaticResource OpacitySecondary}" FontSize="{StaticResource FontSizeNormal}"/>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource SpacingNormal}">
-                            <TextBox Text="{Binding DownloadPath, Mode=TwoWay}" AutomationProperties.Name="{m:L Settings_DownloadFolder}" AutomationProperties.AutomationId="SettingsDownloadPathTextBox"/>
+                            <TextBox x:Name="DownloadPathTextBox" Text="{Binding DownloadPath, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{m:L Settings_DownloadFolder}" AutomationProperties.AutomationId="SettingsDownloadPathTextBox"/>
                             <Button Grid.Column="1" Command="{Binding BrowseDownloadPathCommand}" ToolTip.Tip="{m:L Settings_Browse}" AutomationProperties.Name="{m:L Settings_Browse}" AutomationProperties.AutomationId="SettingsBrowseDownloadPathButton">
                                 <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="{StaticResource IconSizeMedium}" Height="{StaticResource IconSizeMedium}"/>
                             </Button>
@@ -246,6 +246,12 @@
                         <StackPanel Spacing="{StaticResource SpacingXSmall}">
                             <TextBlock Text="{m:L Settings_CompletionActionArguments}" Opacity="{StaticResource OpacitySecondary}" FontSize="{StaticResource FontSizeNormal}"/>
                             <TextBox Text="{Binding CompletionActionArgumentsTemplate, Mode=TwoWay}" PlaceholderText="{m:L Settings_CompletionActionArgumentsWatermark}" AutomationProperties.Name="{m:L Settings_CompletionActionArguments}" AutomationProperties.AutomationId="CompletionActionArgumentsTemplateTextBox"/>
+                            <!-- While the action is written, rather than one failed download at a time. -->
+                            <pf:InfoBar IsVisible="{Binding HasCompletionActionScriptWarning}"
+                                        IsClosable="False"
+                                        Severity="Warning"
+                                        Message="{Binding CompletionActionScriptWarning}"
+                                        AutomationProperties.AutomationId="CompletionActionScriptWarning"/>
                         </StackPanel>
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource SpacingLarge}">
@@ -672,10 +678,51 @@
                                               IsChecked="{Binding RemoteEnabled}"
                                               Content="{m:L Settings_Remote_Enable}" AutomationProperties.AutomationId="RemoteEnabledSwitch"/>
 
+                                <!-- The status and its fix, kept together and apart from the fields below. -->
+                                <StackPanel Spacing="{StaticResource SpacingXSmall}" IsVisible="{Binding HasRemoteStatus}">
+                                    <!-- What the listener did with the last save: where it listens, or why
+                                         it could not. Only the listener knows whether the port was free. -->
+                                    <pf:InfoBar x:Name="RemoteStatus"
+                                                IsVisible="{Binding HasRemoteStatus}"
+                                                IsClosable="False"
+                                                Severity="{Binding RemoteStatusSeverity}"
+                                                Message="{Binding RemoteStatusMessage}"
+                                                AutomationProperties.AutomationId="RemoteStatusInfoBar"/>
+
+                                    <!-- The fix, on its own line and copied whole: picked out of a wrapped
+                                         sentence, one missed character breaks it. Monospace because it is
+                                         a command, to be read character by character. -->
+                                    <Border IsVisible="{Binding HasRemoteReservationCommand}"
+                                            Background="{DynamicResource PfSurfaceAlt}"
+                                            BorderBrush="{DynamicResource PfBorder}"
+                                            BorderThickness="1"
+                                            CornerRadius="{DynamicResource PfRadius}"
+                                            Padding="{StaticResource InfoBarPadding}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource SpacingNormal}">
+                                            <SelectableTextBlock Text="{Binding RemoteReservationCommand}"
+                                                                 FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                                                                 FontSize="{StaticResource FontSizeSmall}"
+                                                                 TextWrapping="Wrap"
+                                                                 VerticalAlignment="Center"
+                                                                 AutomationProperties.AutomationId="RemoteReservationCommand"/>
+                                            <Button Grid.Column="1"
+                                                    Command="{Binding CopyRemoteReservationCommand}"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="{m:L Settings_Remote_CopyCommand}"
+                                                    AutomationProperties.AutomationId="CopyRemoteReservationButton">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpacingXSmall}">
+                                                    <materialIcons:MaterialIcon Kind="ContentCopy" Width="{StaticResource IconSizeSmall}" Height="{StaticResource IconSizeSmall}"/>
+                                                    <TextBlock Text="{m:L Settings_Remote_CopyCommand}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+
                                 <StackPanel Spacing="{StaticResource SpacingStandard}" IsVisible="{Binding RemoteEnabled}">
                                     <StackPanel Spacing="{StaticResource SpacingXSmall}">
                                         <TextBlock Text="{m:L Settings_Remote_Port}" Opacity="{StaticResource OpacitySecondary}" FontSize="{StaticResource FontSizeNormal}"/>
-                                        <NumericUpDown Value="{Binding RemotePort}" Minimum="1" Maximum="65535" Increment="1" AutomationProperties.Name="{m:L Settings_Remote_Port}" AutomationProperties.AutomationId="RemotePortInput"/>
+                                        <NumericUpDown x:Name="RemotePortInput" Value="{Binding RemotePort, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Minimum="1" Maximum="65535" Increment="1" AutomationProperties.Name="{m:L Settings_Remote_Port}" AutomationProperties.AutomationId="RemotePortInput"/>
                                     </StackPanel>
 
                                     <ToggleSwitch IsChecked="{Binding RemoteAllowRemoteConnections}"
@@ -684,26 +731,22 @@
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource SpacingLarge}">
                                         <StackPanel Spacing="{StaticResource SpacingXSmall}">
                                             <TextBlock Text="{m:L Settings_Remote_Username}" Opacity="{StaticResource OpacitySecondary}" FontSize="{StaticResource FontSizeNormal}"/>
-                                            <TextBox Text="{Binding RemoteUsername, Mode=TwoWay}" AutomationProperties.Name="{m:L Settings_Remote_Username}" AutomationProperties.AutomationId="RemoteUsernameTextBox"/>
+                                            <TextBox x:Name="RemoteUsernameTextBox" Text="{Binding RemoteUsername, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{m:L Settings_Remote_Username}" AutomationProperties.AutomationId="RemoteUsernameTextBox"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Spacing="{StaticResource SpacingXSmall}">
                                             <TextBlock Text="{m:L Settings_Remote_Password}" Opacity="{StaticResource OpacitySecondary}" FontSize="{StaticResource FontSizeNormal}"/>
-                                            <TextBox Text="{Binding RemotePassword, Mode=TwoWay}" PasswordChar="*" AutomationProperties.Name="{m:L Settings_Remote_Password}" AutomationProperties.AutomationId="RemotePasswordTextBox"/>
+                                            <TextBox x:Name="RemotePasswordTextBox" Text="{Binding RemotePassword, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PasswordChar="*" AutomationProperties.Name="{m:L Settings_Remote_Password}" AutomationProperties.AutomationId="RemotePasswordTextBox"/>
                                         </StackPanel>
                                     </Grid>
 
                                     <!-- Said here rather than left to a log nobody reads: this
                                          combination is refused at startup. -->
                                     <pf:InfoBar x:Name="RemoteCredentialsWarning"
-                                                  IsVisible="{Binding RemoteNeedsCredentials}"
+                                                  IsVisible="{Binding ShowRemoteCredentialsWarning}"
                                                   IsClosable="False"
                                                   Severity="Warning"
-                                                  Message="{m:L Settings_Remote_NeedsCredentials}"/>
-
-                                    <TextBlock Text="{m:L Settings_Remote_RestartHint}"
-                                               Opacity="{StaticResource OpacityHint}"
-                                               FontSize="{StaticResource FontSizeSmall}"
-                                               TextWrapping="Wrap"/>
+                                                  Message="{Binding RemoteCredentialsMessage}"
+                                                  AutomationProperties.AutomationId="RemoteCredentialsWarning"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

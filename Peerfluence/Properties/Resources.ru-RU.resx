@@ -1177,6 +1177,9 @@ Peerfluence распространяется по MIT License. Устанавл�
   <data name="CompletionAction_ErrorWorkingDirectoryNotFound" xml:space="preserve">
     <value>Рабочий каталог действия завершения не найден: {0}.</value>
   </data>
+  <data name="CompletionAction_ErrorUnsafeForCommandScript" xml:space="preserve">
+    <value>Не запущено для {0}: сценарию .bat или .cmd нельзя безопасно передать кавычки, знаки процента или переводы строк, а его командная строка содержала бы один из них. Используйте сценарий .ps1 или программу.</value>
+  </data>
   <data name="CompletionAction_ErrorCouldNotStart" xml:space="preserve">
     <value>Не удалось запустить действие завершения.</value>
   </data>
@@ -1392,9 +1395,6 @@ Peerfluence распространяется по MIT License. Устанавл�
   </data>
   <data name="Settings_Remote_NeedsCredentials" xml:space="preserve">
     <value>Для доступа с другого компьютера нужны имя пользователя и пароль. Без них удалённое управление не запустится.</value>
-  </data>
-  <data name="Settings_Remote_RestartHint" xml:space="preserve">
-    <value>Изменения здесь вступят в силу при следующем запуске Peerfluence.</value>
   </data>
   <data name="Settings_Search_ProwlarrNeedsIndexerId" xml:space="preserve">
     <value>Адрес заполнен, но замените 1 на идентификатор вашего индексатора: Prowlarr даёт каждому индексатору свой адрес и не имеет общего. Идентификатор виден в адресной строке, когда вы открываете индексатор в Prowlarr.</value>
@@ -1719,5 +1719,56 @@ Peerfluence распространяется по MIT License. Устанавл�
   </data>
   <data name="Simple_MoreActions" xml:space="preserve">
     <value>Другие действия: {0}</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningNetwork" xml:space="preserve">
+    <value>Работает на порту {0}. Другие компьютеры могут подключиться.</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningLocal" xml:space="preserve">
+    <value>Работает на порту {0}. Подключиться может только этот компьютер.</value>
+  </data>
+  <data name="Settings_Remote_Status_PortUnavailable" xml:space="preserve">
+    <value>Не запущено: не удалось открыть порт {0}, скорее всего, его использует другая программа. Выберите другой порт.</value>
+  </data>
+  <data name="Settings_Remote_NeedsPassword" xml:space="preserve">
+    <value>Для доступа с другого компьютера нужен пароль, а не только имя пользователя. Без него удалённое управление не запустится.</value>
+  </data>
+  <data name="Settings_Remote_NeedsUsername" xml:space="preserve">
+    <value>Для доступа с другого компьютера нужно имя пользователя, а не только пароль. Без него удалённое управление не запустится.</value>
+  </data>
+  <data name="AddTorrent_OwnFolderHint" xml:space="preserve">
+    <value>Всё, в чём больше одного файла, получает здесь собственную папку с именем, которое станет известно, когда придут метаданные.</value>
+  </data>
+  <data name="CompletionAction_ErrorProgramUnsafeForCommandScript" xml:space="preserve">
+    <value>Не запущено для {0}: путь к программе содержит {1}, а это нельзя безопасно передать сценарию .bat или .cmd. Измените путь или используйте сценарий .ps1 или программу.</value>
+  </data>
+  <data name="CompletionAction_ErrorArgumentsUnsafeForCommandScript" xml:space="preserve">
+    <value>Не запущено для {0}: аргументы содержат {1}, а это нельзя безопасно передать сценарию .bat или .cmd. Удалите этот символ или используйте сценарий .ps1 или программу.</value>
+  </data>
+  <data name="Settings_CompletionActionProgramUnsafe" xml:space="preserve">
+    <value>Не будет запущено: путь к сценарию содержит {0}, а это нельзя безопасно передать сценарию .bat или .cmd. Измените путь или используйте сценарий .ps1 или программу.</value>
+  </data>
+  <data name="Settings_CompletionActionArgumentsUnsafe" xml:space="preserve">
+    <value>Не будет запущено: аргументы содержат {0}, а это нельзя безопасно передать сценарию .bat или .cmd. Удалите этот символ или используйте сценарий .ps1 или программу.</value>
+  </data>
+  <data name="CompletionAction_CharacterQuote" xml:space="preserve">
+    <value>кавычку (")</value>
+  </data>
+  <data name="CompletionAction_CharacterPercent" xml:space="preserve">
+    <value>знак процента (%)</value>
+  </data>
+  <data name="CompletionAction_CharacterLineBreak" xml:space="preserve">
+    <value>перевод строки</value>
+  </data>
+  <data name="CompletionAction_CharacterControl" xml:space="preserve">
+    <value>управляющий символ</value>
+  </data>
+  <data name="Settings_Remote_Status_NeedsUrlReservation" xml:space="preserve">
+    <value>Не запущено: Windows разрешает программе отвечать другим компьютерам на порту {0} только при наличии резервирования URL. Создайте его один раз командой ниже в терминале, запущенном от имени администратора.</value>
+  </data>
+  <data name="Notification_EarlierFailures" xml:space="preserve">
+    <value>Предыдущие сбои: {0}</value>
+  </data>
+  <data name="Settings_Remote_CopyCommand" xml:space="preserve">
+    <value>Копировать команду</value>
   </data>
 </root>

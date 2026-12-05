@@ -18,6 +18,21 @@ public sealed class TorrentFolderTests
     }
 
     /// <summary>
+    /// Several files get a folder of their own, so they do not spill loose among other downloads. One
+    /// file is its own name already: a folder for it as well put it at root/name/name, where a
+    /// Transmission client told it was in root found a folder instead of the file.
+    /// </summary>
+    [Fact]
+    public void ATorrentGoesInAFolderOfItsOwn_OnlyIfItHasSeveralFiles()
+    {
+        var single = new PeerSharp.Core.TorrentFileBuilder().WithName("ubuntu.iso").AddFile("ubuntu.iso", new byte[20]).Build();
+        var several = new PeerSharp.Core.TorrentFileBuilder().WithName("album").AddFile("a.flac", new byte[20]).AddFile("b.flac", new byte[20]).Build();
+
+        Assert.Equal(Root, TorrentFolder.For(Root, single));
+        Assert.Equal(Path.Combine(Root, "album"), TorrentFolder.For(Root, several));
+    }
+
+    /// <summary>
     /// The engine checks a torrent's files against the folder it is given, so a name that moves the
     /// folder takes those checks along with it, and the files can go anywhere.
     /// </summary>

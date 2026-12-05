@@ -1177,6 +1177,9 @@ Peerfluence jest objęty licencją MIT License. Instalując lub używając Peerf
   <data name="CompletionAction_ErrorWorkingDirectoryNotFound" xml:space="preserve">
     <value>Nie znaleziono katalogu roboczego akcji zakończenia: {0}</value>
   </data>
+  <data name="CompletionAction_ErrorUnsafeForCommandScript" xml:space="preserve">
+    <value>Nie uruchomiono dla {0}: skryptowi .bat lub .cmd nie można bezpiecznie przekazać cudzysłowu, znaku procentu ani podziału wiersza, a jego wiersz polecenia zawierałby jeden z nich. Użyj skryptu .ps1 lub programu.</value>
+  </data>
   <data name="CompletionAction_ErrorCouldNotStart" xml:space="preserve">
     <value>Nie można rozpocząć działania kończącego.</value>
   </data>
@@ -1392,9 +1395,6 @@ Peerfluence jest objęty licencją MIT License. Instalując lub używając Peerf
   </data>
   <data name="Settings_Remote_NeedsCredentials" xml:space="preserve">
     <value>Dostęp z innego komputera wymaga nazwy użytkownika i hasła. Bez nich zdalne sterowanie się nie uruchomi.</value>
-  </data>
-  <data name="Settings_Remote_RestartHint" xml:space="preserve">
-    <value>Zmiany tutaj zaczną obowiązywać przy następnym uruchomieniu Peerfluence.</value>
   </data>
   <data name="Settings_Search_ProwlarrNeedsIndexerId" xml:space="preserve">
     <value>Adres wpisany, ale zastąp 1 identyfikatorem swojego indeksera: Prowlarr nadaje każdemu indekserowi własny adres i nie ma wspólnego. Identyfikator znajdziesz w pasku adresu po otwarciu indeksera w Prowlarr.</value>
@@ -1719,5 +1719,56 @@ Peerfluence jest objęty licencją MIT License. Instalując lub używając Peerf
   </data>
   <data name="Simple_MoreActions" xml:space="preserve">
     <value>Więcej działań: {0}</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningNetwork" xml:space="preserve">
+    <value>Nasłuchuje na porcie {0}. Inne komputery mogą się połączyć.</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningLocal" xml:space="preserve">
+    <value>Nasłuchuje na porcie {0}. Połączyć może się tylko ten komputer.</value>
+  </data>
+  <data name="Settings_Remote_Status_PortUnavailable" xml:space="preserve">
+    <value>Nie działa: nie udało się otworzyć portu {0}, najpewniej dlatego, że używa go inny program. Wybierz inny port.</value>
+  </data>
+  <data name="Settings_Remote_NeedsPassword" xml:space="preserve">
+    <value>Dostęp z innego komputera wymaga oprócz nazwy użytkownika także hasła. Bez niego zdalne sterowanie się nie uruchomi.</value>
+  </data>
+  <data name="Settings_Remote_NeedsUsername" xml:space="preserve">
+    <value>Dostęp z innego komputera wymaga oprócz hasła także nazwy użytkownika. Bez niej zdalne sterowanie się nie uruchomi.</value>
+  </data>
+  <data name="AddTorrent_OwnFolderHint" xml:space="preserve">
+    <value>Wszystko, co ma więcej niż jeden plik, dostaje tu własny folder, nazwany po nadejściu metadanych.</value>
+  </data>
+  <data name="CompletionAction_ErrorProgramUnsafeForCommandScript" xml:space="preserve">
+    <value>Nie uruchomiono dla {0}: ścieżka programu zawiera {1}, czego nie można bezpiecznie przekazać skryptowi .bat lub .cmd. Zmień ścieżkę albo użyj skryptu .ps1 lub programu.</value>
+  </data>
+  <data name="CompletionAction_ErrorArgumentsUnsafeForCommandScript" xml:space="preserve">
+    <value>Nie uruchomiono dla {0}: argumenty zawierają {1}, czego nie można bezpiecznie przekazać skryptowi .bat lub .cmd. Usuń ten znak albo użyj skryptu .ps1 lub programu.</value>
+  </data>
+  <data name="Settings_CompletionActionProgramUnsafe" xml:space="preserve">
+    <value>Nie zostanie uruchomiony: ścieżka skryptu zawiera {0}, czego nie można bezpiecznie przekazać skryptowi .bat lub .cmd. Zmień ścieżkę albo użyj skryptu .ps1 lub programu.</value>
+  </data>
+  <data name="Settings_CompletionActionArgumentsUnsafe" xml:space="preserve">
+    <value>Nie zostanie uruchomiony: argumenty zawierają {0}, czego nie można bezpiecznie przekazać skryptowi .bat lub .cmd. Usuń ten znak albo użyj skryptu .ps1 lub programu.</value>
+  </data>
+  <data name="CompletionAction_CharacterQuote" xml:space="preserve">
+    <value>cudzysłów (")</value>
+  </data>
+  <data name="CompletionAction_CharacterPercent" xml:space="preserve">
+    <value>znak procentu (%)</value>
+  </data>
+  <data name="CompletionAction_CharacterLineBreak" xml:space="preserve">
+    <value>podział wiersza</value>
+  </data>
+  <data name="CompletionAction_CharacterControl" xml:space="preserve">
+    <value>znak sterujący</value>
+  </data>
+  <data name="Settings_Remote_Status_NeedsUrlReservation" xml:space="preserve">
+    <value>Nie działa: Windows pozwala programowi odpowiadać innym komputerom na porcie {0} tylko z rezerwacją adresu URL. Utwórz ją raz poleceniem poniżej, w terminalu uruchomionym jako administrator.</value>
+  </data>
+  <data name="Notification_EarlierFailures" xml:space="preserve">
+    <value>Wcześniejsze niepowodzenia: {0}</value>
+  </data>
+  <data name="Settings_Remote_CopyCommand" xml:space="preserve">
+    <value>Kopiuj polecenie</value>
   </data>
 </root>

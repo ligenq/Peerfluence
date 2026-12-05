@@ -33,7 +33,15 @@
                                                         VerticalAlignment="Top"/>
                             <StackPanel Grid.Column="1" Spacing="{StaticResource SpacingXSmall}">
                                 <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSizeLarge}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding SourceLabel}" Opacity="{StaticResource OpacitySecondary}" TextWrapping="Wrap"/>
+                                <!-- One line, cut short with the whole of it on hover. A magnet link or URL has no
+                                     spaces, so wrapping broke it at the first place it could, straight after
+                                     "magnet:?", leaving an orphaned scrap above a line of hash. -->
+                                <TextBlock Text="{Binding SourceLabel}"
+                                           Opacity="{StaticResource OpacitySecondary}"
+                                           TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding SourceLabel}"
+                                           AutomationProperties.AutomationId="AddTorrentSourceLabel"/>
                             </StackPanel>
 
                             <UniformGrid Grid.Row="1" Grid.Column="1" Columns="2" Margin="{StaticResource SmallTopMargin}">
@@ -76,12 +84,23 @@
                                           SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
                                           HorizontalAlignment="Stretch" AutomationProperties.Name="{m:L AddTorrent_Category}" AutomationProperties.AutomationId="CategoryComboBox"/>
                             </StackPanel>
-                            <Grid ColumnDefinitions="*, Auto" ColumnSpacing="{StaticResource SpacingNormal}">
-                                <TextBox Text="{Binding DownloadPath, Mode=TwoWay}" PlaceholderText="{m:L AddTorrent_DownloadFolderWatermark}" AutomationProperties.Name="{m:L AddTorrent_Destination}" AutomationProperties.AutomationId="DownloadPathTextBox"/>
-                                <Button Grid.Column="1" Command="{Binding BrowseDownloadPathCommand}" ToolTip.Tip="{m:L Settings_Browse}" AutomationProperties.Name="{m:L Settings_Browse}" AutomationProperties.AutomationId="BrowseDownloadPathButton">
-                                    <materialIcons:MaterialIcon Kind="FolderOutline" Width="{StaticResource IconSizeMedium}" Height="{StaticResource IconSizeMedium}"/>
-                                </Button>
-                            </Grid>
+                            <!-- The hint belongs to the field, so it sits closer to it than to what follows. -->
+                            <StackPanel Spacing="{StaticResource SpacingXSmall}">
+                                <Grid ColumnDefinitions="*, Auto" ColumnSpacing="{StaticResource SpacingNormal}">
+                                    <TextBox x:Name="DownloadPathTextBox" Text="{Binding DownloadPath, Mode=TwoWay}" PlaceholderText="{m:L AddTorrent_DownloadFolderWatermark}" AutomationProperties.Name="{m:L AddTorrent_Destination}" AutomationProperties.AutomationId="DownloadPathTextBox"/>
+                                    <Button Grid.Column="1" Command="{Binding BrowseDownloadPathCommand}" ToolTip.Tip="{m:L Settings_Browse}" AutomationProperties.Name="{m:L Settings_Browse}" AutomationProperties.AutomationId="BrowseDownloadPathButton">
+                                        <materialIcons:MaterialIcon Kind="FolderOutline" Width="{StaticResource IconSizeMedium}" Height="{StaticResource IconSizeMedium}"/>
+                                    </Button>
+                                </Grid>
+                                <!-- The folder shown is where it goes until the name is known; this says so,
+                                     rather than letting D:\Movies stand for D:\Movies\Film. -->
+                                <TextBlock IsVisible="{Binding GetsItsOwnFolderInside}"
+                                           Text="{m:L AddTorrent_OwnFolderHint}"
+                                           Opacity="{StaticResource OpacityHint}"
+                                           FontSize="{StaticResource FontSizeSmall}"
+                                           TextWrapping="Wrap"
+                                           AutomationProperties.AutomationId="OwnFolderHint"/>
+                            </StackPanel>
                             <CheckBox Content="{m:L AddTorrent_StartImmediately}" IsChecked="{Binding StartImmediately}" AutomationProperties.AutomationId="StartImmediatelyCheckBox"/>
                         </StackPanel>
                     </Border>
@@ -115,7 +134,8 @@
                                       CanUserSortColumns="True"
                                       Height="240" AutomationProperties.AutomationId="FilesGrid">
                                 <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="{m:L Details_Grid_Selected}" Width="80" CanUserSort="True" CustomSortComparer="{x:Static controls:DataGridComparers.AddFileSelected}">
+                                    <!-- Auto: as wide as its header, whatever the language - "Ausgewählt" and the sort arrow do not fit a fixed 80. -->
+                                    <DataGridTemplateColumn Header="{m:L Details_Grid_Selected}" Width="Auto" CanUserSort="True" CustomSortComparer="{x:Static controls:DataGridComparers.AddFileSelected}">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate DataType="vm:AddTorrentFileOptionViewModel" x:DataType="vm:AddTorrentFileOptionViewModel">
                                                 <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" HorizontalAlignment="Center"/>

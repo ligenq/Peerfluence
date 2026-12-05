@@ -1171,6 +1171,9 @@
 	<data name="CompletionAction_ErrorWorkingDirectoryNotFound" xml:space="preserve">
     <value>Completion action working directory was not found: {0}</value>
   </data>
+	<data name="CompletionAction_ErrorUnsafeForCommandScript" xml:space="preserve">
+    <value>Not run for {0}: a .bat or .cmd script can't safely be given a quote, a percent sign or a line break, and its command line would contain one. Use a .ps1 script or a program instead.</value>
+  </data>
 	<data name="CompletionAction_ErrorCouldNotStart" xml:space="preserve">
     <value>Completion action could not be started.</value>
   </data>
@@ -1386,9 +1389,6 @@
   </data>
 	<data name="Settings_Remote_NeedsCredentials" xml:space="preserve">
     <value>Reaching this from another machine needs a username and password. Without them, remote control will not start.</value>
-  </data>
-	<data name="Settings_Remote_RestartHint" xml:space="preserve">
-    <value>Changes here take effect the next time Peerfluence starts.</value>
   </data>
 	<data name="Settings_Search_ProwlarrNeedsIndexerId" xml:space="preserve">
     <value>Address filled in, but replace the 1 with your indexer's id - Prowlarr gives each indexer its own address and has no combined one. The id is in the address bar when you open an indexer in Prowlarr.</value>
@@ -1685,5 +1685,56 @@
   </data>
   <data name="Simple_MoreActions" xml:space="preserve">
     <value>More actions for {0}</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningNetwork" xml:space="preserve">
+    <value>Listening on port {0}. Other machines can reach it.</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningLocal" xml:space="preserve">
+    <value>Listening on port {0}. Only this machine can reach it.</value>
+  </data>
+  <data name="Settings_Remote_Status_PortUnavailable" xml:space="preserve">
+    <value>Not running: port {0} could not be opened, most likely because another program is using it. Choose another port.</value>
+  </data>
+  <data name="Settings_Remote_NeedsPassword" xml:space="preserve">
+    <value>Reaching this from another machine needs a password as well as the username. Without one, remote control will not start.</value>
+  </data>
+  <data name="Settings_Remote_NeedsUsername" xml:space="preserve">
+    <value>Reaching this from another machine needs a username as well as the password. Without one, remote control will not start.</value>
+  </data>
+  <data name="AddTorrent_OwnFolderHint" xml:space="preserve">
+    <value>Anything with more than one file gets a folder of its own in here, named when the metadata arrives.</value>
+  </data>
+  <data name="CompletionAction_ErrorProgramUnsafeForCommandScript" xml:space="preserve">
+    <value>Not run for {0}: the program path contains {1}, which a .bat or .cmd script can't safely be given. Change the path, or use a .ps1 script or a program instead.</value>
+  </data>
+  <data name="CompletionAction_ErrorArgumentsUnsafeForCommandScript" xml:space="preserve">
+    <value>Not run for {0}: the arguments contain {1}, which a .bat or .cmd script can't safely be given. Remove that character, or use a .ps1 script or a program instead.</value>
+  </data>
+  <data name="Settings_CompletionActionProgramUnsafe" xml:space="preserve">
+    <value>This won't run: the script's path contains {0}, which a .bat or .cmd script can't safely be given. Change the path, or use a .ps1 script or a program.</value>
+  </data>
+  <data name="Settings_CompletionActionArgumentsUnsafe" xml:space="preserve">
+    <value>This won't run: the arguments contain {0}, which a .bat or .cmd script can't safely be given. Remove that character, or use a .ps1 script or a program.</value>
+  </data>
+  <data name="CompletionAction_CharacterQuote" xml:space="preserve">
+    <value>a quotation mark (")</value>
+  </data>
+  <data name="CompletionAction_CharacterPercent" xml:space="preserve">
+    <value>a percent sign (%)</value>
+  </data>
+  <data name="CompletionAction_CharacterLineBreak" xml:space="preserve">
+    <value>a line break</value>
+  </data>
+  <data name="CompletionAction_CharacterControl" xml:space="preserve">
+    <value>a control character</value>
+  </data>
+  <data name="Settings_Remote_Status_NeedsUrlReservation" xml:space="preserve">
+    <value>Not running: Windows lets a program answer other machines on port {0} only with a URL reservation. Make one once, with the command below, in a terminal run as administrator.</value>
+  </data>
+  <data name="Notification_EarlierFailures" xml:space="preserve">
+    <value>Earlier failures: {0}</value>
+  </data>
+  <data name="Settings_Remote_CopyCommand" xml:space="preserve">
+    <value>Copy command</value>
   </data>
 </root>

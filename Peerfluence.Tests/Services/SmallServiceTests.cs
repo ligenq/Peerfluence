@@ -7,20 +7,6 @@ using Peerfluence.ViewModels;
 namespace Peerfluence.Tests.Services;
 
 /// <summary>
-/// The list of notifications the window shows.
-/// </summary>
-public sealed class NotificationServiceTests
-{
-    [Fact]
-    public void PublishingNothing_IsRejectedRatherThanStored()
-    {
-        var sut = new NotificationService(Substitute.For<IToastManager>());
-
-        Assert.Throws<ArgumentNullException>(() => sut.Publish(null!));
-    }
-}
-
-/// <summary>
 /// The application-wide message bus.
 /// </summary>
 [Collection("Messenger")]

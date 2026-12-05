@@ -1177,6 +1177,9 @@ Peerfluence поширюється за MIT License. Установлюючи а
   <data name="CompletionAction_ErrorWorkingDirectoryNotFound" xml:space="preserve">
     <value>Робочий каталог дій завершення не знайдено: {0}</value>
   </data>
+  <data name="CompletionAction_ErrorUnsafeForCommandScript" xml:space="preserve">
+    <value>Не запущено для {0}: сценарію .bat або .cmd не можна безпечно передати лапки, знаки відсотка чи розриви рядків, а його командний рядок містив би один із них. Використайте сценарій .ps1 або програму.</value>
+  </data>
   <data name="CompletionAction_ErrorCouldNotStart" xml:space="preserve">
     <value>Не вдалося розпочати дію завершення.</value>
   </data>
@@ -1392,9 +1395,6 @@ Peerfluence поширюється за MIT License. Установлюючи а
   </data>
   <data name="Settings_Remote_NeedsCredentials" xml:space="preserve">
     <value>Для доступу з іншого комп'ютера потрібні ім'я користувача та пароль. Без них віддалене керування не запуститься.</value>
-  </data>
-  <data name="Settings_Remote_RestartHint" xml:space="preserve">
-    <value>Зміни тут набудуть чинності під час наступного запуску Peerfluence.</value>
   </data>
   <data name="Settings_Search_ProwlarrNeedsIndexerId" xml:space="preserve">
     <value>Адресу заповнено, але замініть 1 на ідентифікатор вашого індексатора: Prowlarr дає кожному індексатору власну адресу й не має спільної. Ідентифікатор видно в рядку адреси, коли ви відкриваєте індексатор у Prowlarr.</value>
@@ -1719,5 +1719,56 @@ Peerfluence поширюється за MIT License. Установлюючи а
   </data>
   <data name="Simple_MoreActions" xml:space="preserve">
     <value>Інші дії: {0}</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningNetwork" xml:space="preserve">
+    <value>Працює на порту {0}. Інші комп'ютери можуть під'єднатися.</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningLocal" xml:space="preserve">
+    <value>Працює на порту {0}. Під'єднатися може лише цей комп'ютер.</value>
+  </data>
+  <data name="Settings_Remote_Status_PortUnavailable" xml:space="preserve">
+    <value>Не запущено: не вдалося відкрити порт {0}, найімовірніше, його використовує інша програма. Виберіть інший порт.</value>
+  </data>
+  <data name="Settings_Remote_NeedsPassword" xml:space="preserve">
+    <value>Для доступу з іншого комп'ютера потрібен пароль, а не лише ім'я користувача. Без нього віддалене керування не запуститься.</value>
+  </data>
+  <data name="Settings_Remote_NeedsUsername" xml:space="preserve">
+    <value>Для доступу з іншого комп'ютера потрібне ім'я користувача, а не лише пароль. Без нього віддалене керування не запуститься.</value>
+  </data>
+  <data name="AddTorrent_OwnFolderHint" xml:space="preserve">
+    <value>Усе, що має більше одного файлу, отримує тут власну теку з назвою, яка стане відомою, коли надійдуть метадані.</value>
+  </data>
+  <data name="CompletionAction_ErrorProgramUnsafeForCommandScript" xml:space="preserve">
+    <value>Не запущено для {0}: шлях до програми містить {1}, а це не можна безпечно передати сценарію .bat або .cmd. Змініть шлях або використайте сценарій .ps1 чи програму.</value>
+  </data>
+  <data name="CompletionAction_ErrorArgumentsUnsafeForCommandScript" xml:space="preserve">
+    <value>Не запущено для {0}: аргументи містять {1}, а це не можна безпечно передати сценарію .bat або .cmd. Видаліть цей символ або використайте сценарій .ps1 чи програму.</value>
+  </data>
+  <data name="Settings_CompletionActionProgramUnsafe" xml:space="preserve">
+    <value>Не буде запущено: шлях до сценарію містить {0}, а це не можна безпечно передати сценарію .bat або .cmd. Змініть шлях або використайте сценарій .ps1 чи програму.</value>
+  </data>
+  <data name="Settings_CompletionActionArgumentsUnsafe" xml:space="preserve">
+    <value>Не буде запущено: аргументи містять {0}, а це не можна безпечно передати сценарію .bat або .cmd. Видаліть цей символ або використайте сценарій .ps1 чи програму.</value>
+  </data>
+  <data name="CompletionAction_CharacterQuote" xml:space="preserve">
+    <value>лапку (")</value>
+  </data>
+  <data name="CompletionAction_CharacterPercent" xml:space="preserve">
+    <value>знак відсотка (%)</value>
+  </data>
+  <data name="CompletionAction_CharacterLineBreak" xml:space="preserve">
+    <value>розрив рядка</value>
+  </data>
+  <data name="CompletionAction_CharacterControl" xml:space="preserve">
+    <value>керівний символ</value>
+  </data>
+  <data name="Settings_Remote_Status_NeedsUrlReservation" xml:space="preserve">
+    <value>Не запущено: Windows дозволяє програмі відповідати іншим комп'ютерам на порту {0} лише за наявності резервування URL. Створіть його один раз командою нижче в терміналі, запущеному від імені адміністратора.</value>
+  </data>
+  <data name="Notification_EarlierFailures" xml:space="preserve">
+    <value>Попередні збої: {0}</value>
+  </data>
+  <data name="Settings_Remote_CopyCommand" xml:space="preserve">
+    <value>Копіювати команду</value>
   </data>
 </root>

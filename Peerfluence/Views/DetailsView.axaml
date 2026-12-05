@@ -69,7 +69,7 @@
                                   IsReadOnly="False"
                                   GridLinesVisibility="None" AutomationProperties.AutomationId="DetailsFilesGrid">
 							<DataGrid.Columns>
-								<DataGridTemplateColumn Header="{m:L Details_Grid_Selected}" Width="50" CanUserSort="True" CustomSortComparer="{x:Static controls:DataGridComparers.FileSelected}">
+								<DataGridTemplateColumn Header="{m:L Details_Grid_Selected}" Width="Auto" CanUserSort="True" CustomSortComparer="{x:Static controls:DataGridComparers.FileSelected}">
 									<DataGridTemplateColumn.CellTemplate>
 										<DataTemplate x:DataType="vm:TorrentFileItemViewModel">
 											<CheckBox IsChecked="{Binding IsSelected}" HorizontalAlignment="Center"/>

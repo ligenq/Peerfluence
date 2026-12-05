@@ -348,6 +348,129 @@ public class TorrentEngineServiceTests
         Assert.Equal(SsrfMitigation.LocalNetworks, engine.Settings.Connection.SsrfMitigation);
     }
 
+    /// <summary>
+    /// The add dialog and Transmission clients read the download folder from the settings. Left at
+    /// what it was at startup, the engine's default sent every other add - the watch folder, a
+    /// Transmission client, MCP - to the old folder until a restart.
+    /// </summary>
+    [Fact]
+    public async Task SavingSettings_SendsLaterAddsToTheNewDownloadFolder()
+    {
+        var settings = BaseSettings();
+        var settingsService = Substitute.For<IAppSettingsService>();
+        settingsService.Current.Returns(settings);
+        var engine = SubstituteEngine();
+        await using var sut = new TorrentEngineService(
+            settingsService, Substitute.For<ILoggerFactory>(), TimeProvider.System, _ => engine);
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+        var moved = Path.Combine(Path.GetTempPath(), "peerfluence-moved-downloads");
+
+        settings.Storage.DownloadPath = moved;
+        settingsService.SettingsSaved += Raise.Event<Func<CancellationToken, Task>>(CancellationToken.None);
+        Assert.Equal(moved, engine.Settings.Files.DefaultDownloadPath);
+
+        // A blank folder is not one to send anything to; the engine keeps the last real one.
+        settings.Storage.DownloadPath = "  ";
+        settingsService.SettingsSaved += Raise.Event<Func<CancellationToken, Task>>(CancellationToken.None);
+        Assert.Equal(moved, engine.Settings.Files.DefaultDownloadPath);
+    }
+
+    /// <summary>
+    /// The host's stop deadline can pass with the engine still saving. The entry point then waits
+    /// here, because returning ends the process wherever that save has got to.
+    /// </summary>
+    [Fact]
+    public async Task ShutdownPastTheHostsDeadline_CanStillBeWaitedFor()
+    {
+        var engine = SubstituteEngine();
+        var disposal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Configuring a substitute's return is not consuming the ValueTask the rule is about.
+#pragma warning disable CA2012
+        engine.DisposeAsync().Returns(new ValueTask(disposal.Task));
+#pragma warning restore CA2012
+        var sut = CreateSut(BaseSettings(), engine);
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+
+        using var deadline = new CancellationTokenSource();
+        await deadline.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sut.ShutdownAsync(deadline.Token));
+
+        Assert.False(await sut.WaitForShutdownAsync(TimeSpan.FromMilliseconds(20)));
+
+        disposal.SetResult();
+        Assert.True(await sut.WaitForShutdownAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    /// <summary>
+    /// The wait runs on the service's clock, so the time it reports giving up after has to come from
+    /// that clock too. Measured on a stopwatch, it bore no relation to the timeout that ran out.
+    /// </summary>
+    [Fact]
+    public async Task AnAbandonedShutdown_ReportsTheTimeOnTheClockItWaitedOn()
+    {
+        var engine = SubstituteEngine();
+        var disposal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+#pragma warning disable CA2012
+        engine.DisposeAsync().Returns(new ValueTask(disposal.Task));
+#pragma warning restore CA2012
+        var settingsService = Substitute.For<IAppSettingsService>();
+        settingsService.Current.Returns(BaseSettings());
+        var log = new CapturingLogger();
+        var loggers = Substitute.For<ILoggerFactory>();
+        loggers.CreateLogger(Arg.Any<string>()).Returns(log);
+        var sut = new TorrentEngineService(settingsService, loggers, new InstantTimeProvider(), _ => engine);
+        await sut.InitializeAsync(TestContext.Current.CancellationToken);
+        using var deadline = new CancellationTokenSource();
+        await deadline.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sut.ShutdownAsync(deadline.Token));
+
+        Assert.False(await sut.WaitForShutdownAsync(TimeSpan.FromSeconds(30)));
+
+        Assert.Contains(log.Messages, message => message.Contains("after a further 30000 ms", StringComparison.Ordinal));
+        disposal.SetResult();
+    }
+
+    /// <summary>A clock on which every timer is due at once, and its due time has then passed.</summary>
+    private sealed class InstantTimeProvider : TimeProvider
+    {
+        private long _now = TimeProvider.System.GetTimestamp();
+
+        public override long TimestampFrequency => TimeProvider.System.TimestampFrequency;
+
+        public override long GetTimestamp() => Interlocked.Read(ref _now);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime == Timeout.InfiniteTimeSpan)
+            {
+                return TimeProvider.System.CreateTimer(callback, state, dueTime, period);
+            }
+
+            Interlocked.Add(ref _now, (long)(dueTime.TotalSeconds * TimestampFrequency));
+            return TimeProvider.System.CreateTimer(callback, state, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private sealed class CapturingLogger : ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Messages.Enqueue(formatter(state, exception));
+    }
+
+    [Fact]
+    public async Task WaitingForAShutdownThatNeverStarted_ReturnsAtOnce()
+    {
+        await using var sut = CreateSut(BaseSettings(), SubstituteEngine());
+
+        Assert.True(await sut.WaitForShutdownAsync(TimeSpan.Zero));
+    }
+
     private static IClientEngine SubstituteEngine(params ITorrent[] torrents)
     {
         var engine = Substitute.For<IClientEngine>();

@@ -589,31 +589,94 @@ public sealed class TransmissionRpcHandlerTests
         Assert.Null(torrent.RatioLimit);
     }
 
-    [Fact]
-    public async Task TorrentAdd_TakesAnHttpLinkToATorrentFile()
+    [Theory]
+    [InlineData("https://example.invalid/a.torrent")]
+    [InlineData("local-file.torrent")]
+    public async Task TorrentAdd_TakesAnHttpLinkOrALocalPath(string filename)
     {
+        var torrentFile = SeasonPack();
+        _torrentService.LoadTorrentAsync(filename, Arg.Any<CancellationToken>()).Returns(torrentFile);
         var added = Torrent();
-        _torrentService.AddTorrentFromUrlAsync(Arg.Any<string>(), Arg.Any<AddTorrentOptions>(), Arg.Any<CancellationToken>())
+        _torrentService.AddTorrentAsync(Arg.Any<TorrentFile>(), Arg.Any<AddTorrentOptions>(), Arg.Any<CancellationToken>())
             .Returns(added);
 
-        await CallAsync("""{"method":"torrent-add","arguments":{"filename":"https://example.invalid/a.torrent"}}""");
+        await CallAsync($$$"""{"method":"torrent-add","arguments":{"filename":"{{{filename}}}"}}""");
 
-        await _torrentService.Received(1).AddTorrentFromUrlAsync(
-            "https://example.invalid/a.torrent", Arg.Any<AddTorrentOptions>(), Arg.Any<CancellationToken>());
+        // No download-dir, so the service chooses: the default folder, and the torrent's own in it.
+        await _torrentService.Received(1).AddTorrentAsync(
+            torrentFile, Arg.Is<AddTorrentOptions>(o => o.DownloadPath == null), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>
+    /// Sonarr and Radarr look for a download at download-dir joined with its name. The engine puts
+    /// files directly in the path it is given, so a season pack added with download-dir as its path
+    /// spilled its episodes loose into that folder, and was then reported as sitting in its parent.
+    /// </summary>
     [Fact]
-    public async Task TorrentAdd_TakesALocalPath()
+    public async Task TorrentAdd_WithADownloadDir_PutsTheTorrentInItsOwnFolderThere()
     {
+        var torrentFile = SeasonPack();
+        _torrentService.LoadTorrentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(torrentFile);
         var added = Torrent();
-        _torrentService.AddTorrentFileAsync(Arg.Any<string>(), Arg.Any<AddTorrentOptions>(), Arg.Any<CancellationToken>())
+        _torrentService.AddTorrentAsync(Arg.Any<TorrentFile>(), Arg.Any<AddTorrentOptions>(), Arg.Any<CancellationToken>())
             .Returns(added);
+        var tv = Path.Combine("D:", "tv");
 
-        await CallAsync("""{"method":"torrent-add","arguments":{"filename":"local-file.torrent"}}""");
+        await CallAsync(
+            $$$"""{"method":"torrent-add","arguments":{"filename":"https://example.invalid/a.torrent","download-dir":{{{JsonSerializer.Serialize(tv)}}}}}""");
 
-        await _torrentService.Received(1).AddTorrentFileAsync(
-            "local-file.torrent", Arg.Any<AddTorrentOptions>(), Arg.Any<CancellationToken>());
+        await _torrentService.Received(1).AddTorrentAsync(
+            torrentFile,
+            Arg.Is<AddTorrentOptions>(o => o.DownloadPath == Path.Combine(tv, "Show.S01")),
+            Arg.Any<CancellationToken>());
     }
+
+    /// <summary>
+    /// A single file's name is the file, so download-dir joined with its name is the file itself, and
+    /// download-dir is where it goes. Given a folder of its own as well, it went to
+    /// download-dir/name/name, and a seeder whose file was already at download-dir/name never found it.
+    /// </summary>
+    [Fact]
+    public async Task TorrentAdd_WithADownloadDir_PutsASingleFileDirectlyThere()
+    {
+        var torrentFile = new TorrentFileBuilder().WithName("ubuntu.iso").AddFile("ubuntu.iso", new byte[20]).Build();
+        _torrentService.LoadTorrentAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(torrentFile);
+        var added = Torrent();
+        _torrentService.AddTorrentAsync(Arg.Any<TorrentFile>(), Arg.Any<AddTorrentOptions>(), Arg.Any<CancellationToken>())
+            .Returns(added);
+        var isos = Path.Combine("D:", "isos");
+
+        await CallAsync(
+            $$$"""{"method":"torrent-add","arguments":{"filename":"https://example.invalid/a.torrent","download-dir":{{{JsonSerializer.Serialize(isos)}}}}}""");
+
+        await _torrentService.Received(1).AddTorrentAsync(
+            torrentFile,
+            Arg.Is<AddTorrentOptions>(o => o.DownloadPath == isos),
+            Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// A single-file magnet stays in the folder it was added to, with no folder of its own. Its
+    /// content is at that folder joined with its name, so that folder is downloadDir - not its parent.
+    /// </summary>
+    [Fact]
+    public async Task DownloadDir_OfATorrentWithoutItsOwnFolder_IsItsPath()
+    {
+        var torrent = Torrent();
+        var files = Substitute.For<PeerSharp.Interfaces.IFiles>();
+        files.DownloadPath.Returns(Path.Combine("D:", "Downloads"));
+        torrent.Files.Returns(files);
+        _torrentService.GetTorrents().Returns([torrent]);
+
+        var response = await CallAsync("""{"method":"torrent-get","arguments":{"fields":["downloadDir"]}}""");
+
+        var reported = response.GetProperty("arguments").GetProperty("torrents")[0]
+            .GetProperty("downloadDir").GetString();
+        Assert.Equal(Path.Combine("D:", "Downloads"), reported);
+    }
+
+    private static TorrentFile SeasonPack() =>
+        new TorrentFileBuilder().WithName("Show.S01").AddFile("e01.mkv", new byte[20]).AddFile("e02.mkv", new byte[20]).Build();
 
     /// <summary>
     /// The engine holds a path including the torrent's own folder; clients want the directory it
@@ -633,6 +696,29 @@ public sealed class TransmissionRpcHandlerTests
         var reported = response.GetProperty("arguments").GetProperty("torrents")[0]
             .GetProperty("downloadDir").GetString();
         Assert.Equal(Path.Combine("D:", "Downloads"), reported);
+    }
+
+    /// <summary>
+    /// A single file added before it stopped getting a folder of its own sits at
+    /// Downloads/ubuntu.iso/ubuntu.iso. Its path joined with its name is the file, so its path is
+    /// downloadDir - not the parent, which would point a client at the folder.
+    /// </summary>
+    [Fact]
+    public async Task DownloadDir_OfASingleFile_IsItsPath_EvenInAFolderOfItsOwn()
+    {
+        var torrent = Torrent();
+        var files = Substitute.For<PeerSharp.Interfaces.IFiles>();
+        files.DownloadPath.Returns(Path.Combine("D:", "Downloads", "ubuntu.iso"));
+        torrent.Files.Returns(files);
+        torrent.Name.Returns("ubuntu.iso");
+        torrent.GetAllFileInfo().Returns([new TorrentFileInfo("ubuntu.iso", 20, 0)]);
+        _torrentService.GetTorrents().Returns([torrent]);
+
+        var response = await CallAsync("""{"method":"torrent-get","arguments":{"fields":["downloadDir"]}}""");
+
+        var reported = response.GetProperty("arguments").GetProperty("torrents")[0]
+            .GetProperty("downloadDir").GetString();
+        Assert.Equal(Path.Combine("D:", "Downloads", "ubuntu.iso"), reported);
     }
 
     [Fact]
@@ -754,7 +840,7 @@ public sealed class TransmissionRpcHandlerTests
     {
         var handler = new TransmissionRpcHandler(_torrentService, _settingsService, _categoryService, "1.2.3");
         var json = await handler.HandleAsync(request, TestContext.Current.CancellationToken);
-        return JsonDocument.Parse(json).RootElement.Clone();
+        return JsonElement.Parse(json);
     }
 
     private static ITorrent Torrent(

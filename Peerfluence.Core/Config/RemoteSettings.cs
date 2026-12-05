@@ -40,10 +40,27 @@ public sealed class RemoteSettings
     public bool RequiresAuthentication => !string.IsNullOrWhiteSpace(Username);
 
     /// <summary>
+    /// A username and a password both. A username alone is no protection: anyone who sends it with
+    /// an empty password gets in.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasCredentials => RequiresAuthentication && !string.IsNullOrEmpty(Password);
+
+    /// <summary>
     /// Whether the settings describe something safe to start. Listening on every interface without a
     /// password would hand anyone who can reach the port the ability to add and delete downloads, so
     /// that combination is refused rather than served.
     /// </summary>
     [JsonIgnore]
-    public bool IsUsable => !AllowRemoteConnections || RequiresAuthentication;
+    public bool IsUsable => !AllowRemoteConnections || HasCredentials;
+
+    /// <summary>
+    /// Whether a listener already running may answer a request under these settings.
+    /// </summary>
+    /// <remarks>
+    /// Separate from <see cref="IsUsable"/>, which is checked once at start: the settings screen
+    /// writes as the user types, so the credentials can be cleared while a listener bound to every
+    /// interface keeps running. That listener must then refuse everyone rather than let everyone in.
+    /// </remarks>
+    public bool MayServe(bool listeningBeyondThisMachine) => !listeningBeyondThisMachine || HasCredentials;
 }

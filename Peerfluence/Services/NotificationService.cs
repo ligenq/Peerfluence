@@ -1,5 +1,9 @@
 using System;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using Avalonia.Threading;
+using Peerfluence.Properties;
 using Peerfluence.Theme.Controls;
 
 namespace Peerfluence.Services;
@@ -7,6 +11,9 @@ namespace Peerfluence.Services;
 public sealed class NotificationService : INotificationService
 {
     private readonly IToastManager _toastManager;
+
+    /// <summary>How many failures each merged toast stands for besides its own.</summary>
+    private readonly ConditionalWeakTable<Toast, StrongBox<int>> _earlier = [];
 
     public NotificationService(IToastManager toastManager)
     {
@@ -37,7 +44,7 @@ public sealed class NotificationService : INotificationService
     /// first notification in every build rather than a collection mutated from a background thread
     /// that misbehaves for somebody else, later, occasionally.
     /// </remarks>
-    private void Show(NotificationItem notification, TimeSpan? autoDismiss)
+    internal void Show(NotificationItem notification, TimeSpan? autoDismiss)
     {
         var severity = notification.Type switch
         {
@@ -47,14 +54,32 @@ public sealed class NotificationService : INotificationService
             _ => ToastSeverity.Information,
         };
 
-        _toastManager.Show(
-            new Toast
-            {
-                Title = notification.Title,
-                Message = notification.Message,
-                Severity = severity,
-                Clicked = notification.OnClick,
-            },
-            autoDismiss);
+        // A failure stays until dismissed, so the same failure again - three downloads finishing with
+        // the same broken action - used to stack one toast per download. It replaces the one already
+        // there instead, keeping the latest details and counting the rest.
+        // Counted as earlier failures, not as more of the same: they share a title, and the title can
+        // cover more than one cause.
+        var earlier = 0;
+        if (severity == ToastSeverity.Error
+            && _toastManager.Toasts.LastOrDefault(toast => toast.IsError && toast.Title == notification.Title) is { } previous)
+        {
+            earlier = 1 + (_earlier.TryGetValue(previous, out var count) ? count.Value : 0);
+            _toastManager.Dismiss(previous);
+        }
+
+        var shown = new Toast
+        {
+            Title = notification.Title,
+            Message = notification.Message,
+            Footnote = earlier > 0 ? string.Format(CultureInfo.CurrentCulture, Resources.Notification_EarlierFailures, earlier) : null,
+            Severity = severity,
+            Clicked = notification.OnClick,
+        };
+        if (earlier > 0)
+        {
+            _earlier.Add(shown, new StrongBox<int>(earlier));
+        }
+
+        _toastManager.Show(shown, autoDismiss);
     }
 }

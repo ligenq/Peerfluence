@@ -138,7 +138,8 @@ internal static class TestHelpers
             windowsAssociationService,
             interfaceModeService ?? Substitute.For<IInterfaceModeService>(),
             searchService,
-            Substitute.For<ITorrentCategoryService>());
+            Substitute.For<ITorrentCategoryService>(),
+            new RemoteControlStatus());
     }
 
     public static CreateTorrentViewModel CreateCreateTorrentViewModel()

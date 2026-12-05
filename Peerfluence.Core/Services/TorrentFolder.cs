@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PeerSharp.Core;
 
 namespace Peerfluence.Core.Services;
 
@@ -14,6 +15,49 @@ public static partial class TorrentFolder
     /// <summary>A folder directly inside <paramref name="root"/>, whatever the name says.</summary>
     public static string Within(string root, string torrentName) =>
         Path.Combine(root, FolderName(torrentName));
+
+    /// <summary>
+    /// Where a torrent goes when <paramref name="root"/> is the folder it was put in: a folder of its
+    /// own there if it has several files, and <paramref name="root"/> itself if it has one.
+    /// </summary>
+    /// <remarks>
+    /// The layout a Transmission client expects, which finds a download at the folder it is in joined
+    /// with its name. A single file's name is the file, so that is the file itself. Given a folder of
+    /// its own as well, a single file sat at root/name/name: a client was told it was in root, and
+    /// found a folder where it looked for the file.
+    /// </remarks>
+    public static string For(string root, TorrentFile torrentFile)
+    {
+        ArgumentNullException.ThrowIfNull(torrentFile);
+        return torrentFile.FileCount > 1 ? Within(root, torrentFile.Name) : root;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="path"/> is already the torrent's own folder, as <see cref="Within"/>
+    /// would name it, rather than a folder it shares with other downloads.
+    /// </summary>
+    /// <remarks>
+    /// The engine puts a torrent's files directly in its path. A torrent whose path is not its own
+    /// folder has its files loose among whatever else is there, and is reported to Transmission
+    /// clients as sitting in that path rather than in its parent.
+    ///
+    /// <para>
+    /// Read from the name alone, so a shared folder that happens to have the torrent's name passes.
+    /// That is harmless for reporting where it is - the parent joined with the name is that same
+    /// folder - but not a reason to leave files where they are: moving a magnet into its own folder
+    /// does not ask this.
+    /// </para>
+    /// </remarks>
+    public static bool IsOwnFolder(string? path, string torrentName)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        var last = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return string.Equals(last, FolderName(torrentName), StringComparison.OrdinalIgnoreCase);
+    }
 
     private static string FolderName(string torrentName)
     {

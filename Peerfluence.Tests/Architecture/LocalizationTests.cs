@@ -184,7 +184,13 @@ public class LocalizationTests
     [InlineData("Settings_Remote_AllowRemote")]
     [InlineData("Settings_Remote_Username")]
     [InlineData("Settings_Remote_NeedsCredentials")]
-    [InlineData("Settings_Remote_RestartHint")]
+    [InlineData("Settings_Remote_NeedsPassword")]
+    [InlineData("Settings_Remote_Status_ListeningNetwork")]
+    [InlineData("Settings_Remote_Status_NeedsUrlReservation")]
+    [InlineData("AddTorrent_OwnFolderHint")]
+    [InlineData("Settings_CompletionActionArgumentsUnsafe")]
+    [InlineData("Notification_EarlierFailures")]
+    [InlineData("Settings_Remote_CopyCommand")]
     // Settings_Remote_Port and Settings_Remote_Password are absent: "Port" and "Password" are the
     // same word in several of these languages.
     // Settings_Categories_NameWatermark, Settings_Categories_Add, Downloads_Category and

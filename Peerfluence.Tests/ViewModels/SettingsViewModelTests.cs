@@ -99,6 +99,7 @@ public class SettingsViewModelTests
     }
 
     private readonly IAppSettingsService _settingsService;
+    private readonly RemoteControlStatus _remoteStatus = new();
     private readonly ThemeService _themeService = new();
     private readonly LocalizationService _localizationService = new();
     private readonly ITopLevelService _topLevelService = Substitute.For<ITopLevelService>();
@@ -133,7 +134,11 @@ public class SettingsViewModelTests
             _windowsAssociationService,
             Substitute.For<IInterfaceModeService>(),
             searchService,
-            Substitute.For<ITorrentCategoryService>());
+            Substitute.For<ITorrentCategoryService>(),
+            _remoteStatus)
+        {
+            UIDispatcher = action => action()
+        };
     }
 
     [Fact]
@@ -154,6 +159,183 @@ public class SettingsViewModelTests
 
         Assert.Equal("D:\tools", _settingsService.Current.CompletionAction.WorkingDirectoryTemplate);
         Assert.Equal(45, _settingsService.Current.CompletionAction.TimeoutSeconds);
+    }
+
+    /// <summary>
+    /// Clearing the password on a listener open to the network: the listener closes on the save, and
+    /// until then the one message is the warning naming what is missing - not a status about a
+    /// listener on its way out, and not the two at once.
+    /// </summary>
+    [Fact]
+    public void AListenerOpenToTheNetwork_WhosePasswordIsCleared_IsExplainedByTheWarningAlone()
+    {
+        _sut.RemoteEnabled = true;
+        _sut.RemoteAllowRemoteConnections = true;
+        _sut.RemoteUsername = "admin";
+        _sut.RemotePassword = "secret";
+        _remoteStatus.Report(RemoteControlState.Listening, 9091, reachableFromOtherMachines: true);
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, Peerfluence.Properties.Resources.Settings_Remote_Status_ListeningNetwork, 9091), _sut.RemoteStatusMessage);
+
+        _sut.RemotePassword = string.Empty;
+
+        Assert.True(_sut.RemoteIsRefusingEveryone);
+        Assert.False(_sut.HasRemoteStatus);
+        Assert.True(_sut.ShowRemoteCredentialsWarning);
+        Assert.Equal(Peerfluence.Properties.Resources.Settings_Remote_NeedsPassword, _sut.RemoteCredentialsMessage);
+    }
+
+    [Fact]
+    public void AListenerOnlyThisMachineCanReach_IsNotRefusingAnyoneWithoutAPassword()
+    {
+        _sut.RemoteEnabled = true;
+        _sut.RemoteUsername = string.Empty;
+        _sut.RemotePassword = string.Empty;
+        _remoteStatus.Report(RemoteControlState.Listening, 9091, reachableFromOtherMachines: false);
+
+        Assert.False(_sut.RemoteIsRefusingEveryone);
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, Peerfluence.Properties.Resources.Settings_Remote_Status_ListeningLocal, 9091), _sut.RemoteStatusMessage);
+        Assert.Equal(Peerfluence.Theme.Controls.ToastSeverity.Information, _sut.RemoteStatusSeverity);
+    }
+
+    [Fact]
+    public void AListenerThatCouldNotOpenItsPort_SaysWhichPortAndWhatToDo()
+    {
+        _sut.RemoteEnabled = true;
+        _remoteStatus.Report(RemoteControlState.PortUnavailable, 9091);
+
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, Peerfluence.Properties.Resources.Settings_Remote_Status_PortUnavailable, 9091), _sut.RemoteStatusMessage);
+        Assert.Equal(Peerfluence.Theme.Controls.ToastSeverity.Error, _sut.RemoteStatusSeverity);
+    }
+
+    /// <summary>
+    /// Windows refuses a listener on every interface that no URL reservation covers. That is not a
+    /// busy port, and "choose another port" would not help: it says what will.
+    /// </summary>
+    [Fact]
+    public void AListenerWindowsWouldNotLetAnswerOtherMachines_GivesTheReservationToMake()
+    {
+        _sut.RemoteEnabled = true;
+        _remoteStatus.Report(RemoteControlState.NeedsUrlReservation, 9091);
+
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, Peerfluence.Properties.Resources.Settings_Remote_Status_NeedsUrlReservation, 9091), _sut.RemoteStatusMessage);
+        Assert.Equal(Peerfluence.Theme.Controls.ToastSeverity.Error, _sut.RemoteStatusSeverity);
+        // The command on its own, to be copied whole, for this port and this account only.
+        Assert.StartsWith("netsh http add urlacl url=http://+:9091/transmission/rpc/ user=", _sut.RemoteReservationCommand, StringComparison.Ordinal);
+        Assert.EndsWith(Environment.UserName, _sut.RemoteReservationCommand, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CopyingTheReservation_PutsTheWholeCommandOnTheClipboard()
+    {
+        var clipboard = Substitute.For<Avalonia.Input.Platform.IClipboard>();
+        _topLevelService.GetClipboard().Returns(clipboard);
+        _remoteStatus.Report(RemoteControlState.NeedsUrlReservation, 9091);
+
+        await _sut.CopyRemoteReservationCommand.ExecuteAsync(null);
+
+        var call = Assert.Single(clipboard.ReceivedCalls(), call => call.GetMethodInfo().Name == nameof(Avalonia.Input.Platform.IClipboard.SetDataAsync));
+        var transfer = Assert.IsAssignableFrom<Avalonia.Input.IAsyncDataTransfer>(call.GetArguments()[0]);
+        Assert.Equal(_sut.RemoteReservationCommand, await Avalonia.Input.AsyncDataTransferExtensions.TryGetTextAsync(transfer));
+        await clipboard.Received(1).FlushAsync();
+    }
+
+    [Fact]
+    public void AListenerRefusedForWantOfCredentials_IsExplainedByTheWarningAlone()
+    {
+        _sut.RemoteEnabled = true;
+        _sut.RemoteAllowRemoteConnections = true;
+        _sut.RemoteUsername = string.Empty;
+        _sut.RemotePassword = "secret";
+        _remoteStatus.Report(RemoteControlState.RefusedWithoutCredentials, 9091);
+
+        Assert.False(_sut.HasRemoteStatus);
+        Assert.True(_sut.ShowRemoteCredentialsWarning);
+        Assert.Equal(Peerfluence.Properties.Resources.Settings_Remote_NeedsUsername, _sut.RemoteCredentialsMessage);
+    }
+
+    [Fact]
+    public void RemoteControlThatIsOff_SaysNothing()
+    {
+        _remoteStatus.Report(RemoteControlState.Off);
+        _sut.RemoteEnabled = true;
+
+        // Off and switched on is the moment before the save starts it; nothing worth a bar.
+        Assert.False(_sut.HasRemoteStatus);
+    }
+
+    [Theory]
+    [InlineData("admin", "", nameof(Peerfluence.Properties.Resources.Settings_Remote_NeedsPassword))]
+    [InlineData("", "secret", nameof(Peerfluence.Properties.Resources.Settings_Remote_NeedsUsername))]
+    [InlineData("", "", nameof(Peerfluence.Properties.Resources.Settings_Remote_NeedsCredentials))]
+    public void TheCredentialsWarning_NamesWhatIsMissing(string username, string password, string expectedKey)
+    {
+        _remoteStatus.Report(RemoteControlState.Off);
+        _sut.RemoteEnabled = true;
+        _sut.RemoteAllowRemoteConnections = true;
+        _sut.RemoteUsername = username;
+        _sut.RemotePassword = password;
+
+        Assert.True(_sut.ShowRemoteCredentialsWarning);
+        Assert.Equal(Peerfluence.Properties.Resources.ResourceManager.GetString(expectedKey, CultureInfo.CurrentUICulture), _sut.RemoteCredentialsMessage);
+    }
+
+    [Fact]
+    public void TheListenerStoppingOrStarting_RefreshesWhatTheScreenSays()
+    {
+        _sut.RemoteEnabled = true;
+        var raised = new List<string?>();
+        _sut.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        _remoteStatus.Report(RemoteControlState.Listening, 9091, reachableFromOtherMachines: false);
+
+        Assert.Contains(nameof(SettingsViewModel.RemoteStatusMessage), raised);
+        Assert.Contains(nameof(SettingsViewModel.HasRemoteStatus), raised);
+    }
+
+    /// <summary>
+    /// An action that can never run was found one finished download at a time, each failure its own
+    /// toast. Said while the action is written instead, naming the field and the character.
+    /// </summary>
+    [Fact]
+    public void ACommandScriptActionThatCanNeverRun_IsFlaggedWhileItIsWritten()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Batch files run only on Windows.");
+        }
+
+        _sut.CompletionActionProgramPath = @"C:\scripts\done.cmd";
+        _sut.CompletionActionArgumentsTemplate = "\"{name}\"";
+        Assert.False(_sut.HasCompletionActionScriptWarning);
+
+        _sut.CompletionActionArgumentsTemplate = "\"%USERPROFILE%\\log.txt\" \"{name}\"";
+
+        Assert.True(_sut.HasCompletionActionScriptWarning);
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, Peerfluence.Properties.Resources.Settings_CompletionActionArgumentsUnsafe, Peerfluence.Properties.Resources.CompletionAction_CharacterPercent),
+            _sut.CompletionActionScriptWarning);
+    }
+
+    /// <summary>
+    /// A username with an empty password lets in anyone who sends that username, so remote access
+    /// open to the network needs both. The warning used to watch only the username, so clearing
+    /// the password left the screen saying all was well while the listener refused to start.
+    /// </summary>
+    [Fact]
+    public void ClearingThePassword_ShowsThatRemoteAccessNeedsCredentials()
+    {
+        _sut.RemoteEnabled = true;
+        _sut.RemoteAllowRemoteConnections = true;
+        _sut.RemoteUsername = "admin";
+        _sut.RemotePassword = "secret";
+        Assert.False(_sut.RemoteNeedsCredentials);
+        var raised = new List<string?>();
+        _sut.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        _sut.RemotePassword = string.Empty;
+
+        Assert.True(_sut.RemoteNeedsCredentials);
+        Assert.Contains(nameof(SettingsViewModel.RemoteNeedsCredentials), raised);
     }
 
     [Fact]
@@ -872,7 +1054,8 @@ public class SettingsViewModelTests
             _windowsAssociationService,
             interfaceModeService ?? Substitute.For<IInterfaceModeService>(),
             searchService ?? Substitute.For<ITorrentSearchService>(),
-            Substitute.For<ITorrentCategoryService>());
+            Substitute.For<ITorrentCategoryService>(),
+            _remoteStatus);
     }
 
     [Fact]
@@ -1056,7 +1239,8 @@ public class SettingsViewModelTests
             _windowsAssociationService,
             Substitute.For<IInterfaceModeService>(),
             searchService,
-            Substitute.For<ITorrentCategoryService>());
+            Substitute.For<ITorrentCategoryService>(),
+            _remoteStatus);
     }
 
 }

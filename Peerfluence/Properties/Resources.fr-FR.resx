@@ -1177,6 +1177,9 @@ Peerfluence est distribué sous la MIT License. En installant ou en utilisant Pe
   <data name="CompletionAction_ErrorWorkingDirectoryNotFound" xml:space="preserve">
     <value>Le répertoire de travail de l'action d'achèvement est introuvable : {0}</value>
   </data>
+  <data name="CompletionAction_ErrorUnsafeForCommandScript" xml:space="preserve">
+    <value>Non exécuté pour {0} : un script .bat ou .cmd ne peut pas recevoir sans risque de guillemets, de signes pour cent ni de sauts de ligne, et sa ligne de commande en contiendrait. Utilisez plutôt un script .ps1 ou un programme.</value>
+  </data>
   <data name="CompletionAction_ErrorCouldNotStart" xml:space="preserve">
     <value>L'action d'achèvement n'a pas pu être démarrée.</value>
   </data>
@@ -1392,9 +1395,6 @@ Peerfluence est distribué sous la MIT License. En installant ou en utilisant Pe
   </data>
   <data name="Settings_Remote_NeedsCredentials" xml:space="preserve">
     <value>Y accéder depuis une autre machine nécessite un nom d'utilisateur et un mot de passe. Sans eux, le contrôle à distance ne démarrera pas.</value>
-  </data>
-  <data name="Settings_Remote_RestartHint" xml:space="preserve">
-    <value>Les modifications ici prennent effet au prochain démarrage de Peerfluence.</value>
   </data>
   <data name="Settings_Search_ProwlarrNeedsIndexerId" xml:space="preserve">
     <value>Adresse renseignée, mais remplacez le 1 par l'identifiant de votre indexeur : Prowlarr donne à chaque indexeur sa propre adresse et n'en propose pas de commune. L'identifiant figure dans la barre d'adresse lorsque vous ouvrez un indexeur dans Prowlarr.</value>
@@ -1719,5 +1719,56 @@ Peerfluence est distribué sous la MIT License. En installant ou en utilisant Pe
   </data>
   <data name="Simple_MoreActions" xml:space="preserve">
     <value>Plus d'actions pour {0}</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningNetwork" xml:space="preserve">
+    <value>À l'écoute sur le port {0}. Les autres machines peuvent y accéder.</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningLocal" xml:space="preserve">
+    <value>À l'écoute sur le port {0}. Seule cette machine peut y accéder.</value>
+  </data>
+  <data name="Settings_Remote_Status_PortUnavailable" xml:space="preserve">
+    <value>Arrêté : le port {0} n'a pas pu être ouvert, sans doute parce qu'un autre programme l'utilise. Choisissez un autre port.</value>
+  </data>
+  <data name="Settings_Remote_NeedsPassword" xml:space="preserve">
+    <value>L'accès depuis une autre machine nécessite un mot de passe en plus du nom d'utilisateur. Sans lui, le contrôle à distance ne démarrera pas.</value>
+  </data>
+  <data name="Settings_Remote_NeedsUsername" xml:space="preserve">
+    <value>L'accès depuis une autre machine nécessite un nom d'utilisateur en plus du mot de passe. Sans lui, le contrôle à distance ne démarrera pas.</value>
+  </data>
+  <data name="AddTorrent_OwnFolderHint" xml:space="preserve">
+    <value>Tout ce qui contient plus d'un fichier reçoit ici son propre dossier, nommé à l'arrivée des métadonnées.</value>
+  </data>
+  <data name="CompletionAction_ErrorProgramUnsafeForCommandScript" xml:space="preserve">
+    <value>Non exécuté pour {0} : le chemin du programme contient {1}, qu'un script .bat ou .cmd ne peut pas recevoir sans risque. Modifiez le chemin, ou utilisez un script .ps1 ou un programme.</value>
+  </data>
+  <data name="CompletionAction_ErrorArgumentsUnsafeForCommandScript" xml:space="preserve">
+    <value>Non exécuté pour {0} : les arguments contiennent {1}, qu'un script .bat ou .cmd ne peut pas recevoir sans risque. Retirez ce caractère, ou utilisez un script .ps1 ou un programme.</value>
+  </data>
+  <data name="Settings_CompletionActionProgramUnsafe" xml:space="preserve">
+    <value>Ne s'exécutera pas : le chemin du script contient {0}, qu'un script .bat ou .cmd ne peut pas recevoir sans risque. Modifiez le chemin, ou utilisez un script .ps1 ou un programme.</value>
+  </data>
+  <data name="Settings_CompletionActionArgumentsUnsafe" xml:space="preserve">
+    <value>Ne s'exécutera pas : les arguments contiennent {0}, qu'un script .bat ou .cmd ne peut pas recevoir sans risque. Retirez ce caractère, ou utilisez un script .ps1 ou un programme.</value>
+  </data>
+  <data name="CompletionAction_CharacterQuote" xml:space="preserve">
+    <value>un guillemet (")</value>
+  </data>
+  <data name="CompletionAction_CharacterPercent" xml:space="preserve">
+    <value>un signe pour cent (%)</value>
+  </data>
+  <data name="CompletionAction_CharacterLineBreak" xml:space="preserve">
+    <value>un saut de ligne</value>
+  </data>
+  <data name="CompletionAction_CharacterControl" xml:space="preserve">
+    <value>un caractère de contrôle</value>
+  </data>
+  <data name="Settings_Remote_Status_NeedsUrlReservation" xml:space="preserve">
+    <value>Arrêté : Windows ne laisse un programme répondre aux autres machines sur le port {0} qu'avec une réservation d'URL. Créez-la une fois avec la commande ci-dessous, dans un terminal lancé en administrateur.</value>
+  </data>
+  <data name="Notification_EarlierFailures" xml:space="preserve">
+    <value>Échecs précédents : {0}</value>
+  </data>
+  <data name="Settings_Remote_CopyCommand" xml:space="preserve">
+    <value>Copier la commande</value>
   </data>
 </root>

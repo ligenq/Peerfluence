@@ -204,6 +204,32 @@ public sealed partial class TorrentEngineService : ITorrentEngineService
         }
     }
 
+    public async Task<bool> WaitForShutdownAsync(TimeSpan timeout)
+    {
+        if (_shutdownTask is not { } shutdown)
+        {
+            return true;
+        }
+
+        // The clock the timeout runs on, so the time logged is the time that ran out.
+        var started = _timeProvider.GetTimestamp();
+        try
+        {
+            await shutdown.WaitAsync(timeout, _timeProvider).ConfigureAwait(false);
+            return true;
+        }
+        catch (TimeoutException ex) when (ex.IsFromWaitingFor(shutdown))
+        {
+            LogTorrentEngineShutdownAbandoned(_logger, (long)_timeProvider.GetElapsedTime(started).TotalMilliseconds);
+            return false;
+        }
+        catch (Exception)
+        {
+            // Finished, if badly. ObserveLateShutdownFailureAsync has already logged why.
+            return true;
+        }
+    }
+
     private async Task ObserveLateShutdownFailureAsync(Task shutdownTask)
     {
         try
@@ -357,7 +383,28 @@ public sealed partial class TorrentEngineService : ITorrentEngineService
         ApplyStreamingSettings();
         ApplyEncryptionSettings();
         ApplySsrfMitigation();
+        ApplyDownloadPath();
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Points the engine's default folder at the one in the settings, for what is added from now on.
+    /// </summary>
+    /// <remarks>
+    /// The add dialog and Transmission clients already read the folder from the settings, so until
+    /// a restart the two disagreed: torrents from the watch folder, a Transmission client or MCP
+    /// went to the old folder while clients were told the new one. A save can come 400 ms after a
+    /// change, so it is the settings screen's field that keeps a half-typed path out: it hands the
+    /// folder over only once it is left, not as it is typed. Torrents already added keep their own
+    /// paths.
+    /// </remarks>
+    private void ApplyDownloadPath()
+    {
+        var path = _settingsService.Current.Storage.DownloadPath;
+        if (_engine is { } engine && !string.IsNullOrWhiteSpace(path))
+        {
+            engine.Settings.Files.DefaultDownloadPath = path;
+        }
     }
 
     private static void ApplyEncryptionSettings(AppSettings source, ConnectionSettings target)
@@ -531,6 +578,12 @@ public sealed partial class TorrentEngineService : ITorrentEngineService
         Level = LogLevel.Warning,
         Message = "Torrent engine shutdown exceeded its deadline after {ElapsedMs} ms; disposal continues in the background")]
     private static partial void LogTorrentEngineShutdownDeadlineExceeded(ILogger logger, long elapsedMs);
+
+    [LoggerMessage(
+        EventId = 9,
+        Level = LogLevel.Warning,
+        Message = "Torrent engine disposal was still running after a further {ElapsedMs} ms; exiting without it")]
+    private static partial void LogTorrentEngineShutdownAbandoned(ILogger logger, long elapsedMs);
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = "Torrent engine disposal failed")]
     private static partial void LogTorrentEngineDisposalFailed(ILogger logger, Exception exception);

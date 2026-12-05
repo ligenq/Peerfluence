@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -109,7 +110,10 @@ internal sealed class TorrentCompletionActionHostedService : IHostedService, IDi
 
     private void Publish(string title, string message, Peerfluence.Core.NotificationType type, MaterialIconKind icon)
     {
-        _notificationService.Publish(new NotificationItem(title, message, type, icon.ToString()), TimeSpan.FromSeconds(10));
+        // A failure says what to change, often in two sentences, and nothing keeps it once it has
+        // gone. So it stays until dismissed; news that something worked can pass on its own.
+        var autoDismiss = type == Peerfluence.Core.NotificationType.Error ? (TimeSpan?)null : TimeSpan.FromSeconds(10);
+        _notificationService.Publish(new NotificationItem(title, message, type, icon.ToString()), autoDismiss);
     }
 }
 
@@ -142,12 +146,26 @@ internal sealed class CompletionActionRunner : ICompletionActionRunner
             return new CompletionActionResult(false, null, string.Format(Resources.CompletionAction_ErrorWorkingDirectoryNotFound, workingDirectory));
         }
 
+        var startInfo = BuildStartInfo(programPath, arguments, workingDirectory, settings.RunHidden);
+        if (startInfo is null)
+        {
+            // Said of whichever put the character there, and which character: the action as written,
+            // or the torrent whose details filled it in. Blaming the torrent for a %USERPROFILE% in
+            // the template sent people looking at the wrong thing.
+            return new CompletionActionResult(false, null, FindCommandScriptProblem(settings.ProgramPath, settings.ArgumentsTemplate) is { } problem
+                ? string.Format(
+                    problem.InProgramPath ? Resources.CompletionAction_ErrorProgramUnsafeForCommandScript : Resources.CompletionAction_ErrorArgumentsUnsafeForCommandScript,
+                    torrent.Name,
+                    DescribeCharacter(problem.Character))
+                : string.Format(Resources.CompletionAction_ErrorUnsafeForCommandScript, torrent.Name));
+        }
+
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutSource.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, settings.TimeoutSeconds)));
 
         using var process = new Process
         {
-            StartInfo = BuildStartInfo(programPath, arguments, workingDirectory, settings.RunHidden)
+            StartInfo = startInfo
         };
 
         _logger.LogInformation("Starting completion action for {TorrentName}: {ProgramPath}", torrent.Name, programPath);
@@ -184,7 +202,11 @@ internal sealed class CompletionActionRunner : ICompletionActionRunner
             .Replace("{totalSize}", torrent.TotalSize.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static ProcessStartInfo BuildStartInfo(string programPath, string arguments, string workingDirectory, bool runHidden)
+    /// <returns>
+    /// <see langword="null"/> when the program is a command script and something to be put on its
+    /// command line cannot be carried there safely.
+    /// </returns>
+    internal static ProcessStartInfo? BuildStartInfo(string programPath, string arguments, string workingDirectory, bool runHidden)
     {
         var extension = Path.GetExtension(programPath).ToLowerInvariant();
         var isWindowsCommandScript = OperatingSystem.IsWindows()
@@ -197,6 +219,11 @@ internal sealed class CompletionActionRunner : ICompletionActionRunner
             ".sh" when !OperatingSystem.IsWindows() => BuildShellScriptStartInfo(programPath, arguments),
             _ => BuildExecutableStartInfo(programPath, arguments)
         };
+
+        if (startInfo is null)
+        {
+            return null;
+        }
 
         startInfo.UseShellExecute = false;
         startInfo.CreateNoWindow = runHidden;
@@ -229,30 +256,104 @@ internal sealed class CompletionActionRunner : ICompletionActionRunner
         return startInfo;
     }
 
-    private static ProcessStartInfo BuildWindowsCommandScriptStartInfo(string programPath, string arguments)
+    /// <summary>
+    /// Runs a batch file through cmd.exe, which has its own command-line rules rather than the C
+    /// runtime's that <see cref="ProcessStartInfo.ArgumentList"/> quotes for.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The command line is written out whole. Handing it to <see cref="ProcessStartInfo.ArgumentList"/>
+    /// quoted it a second time, turning every quote into <c>\"</c>, which cmd.exe does not
+    /// understand. It looked for a program named with the quotes in, so no script ever ran.
+    /// </para>
+    /// <para>
+    /// Inside double quotes, cmd.exe takes <c>&amp;</c>, <c>|</c>, <c>&lt;</c>, <c>&gt;</c> and
+    /// <c>^</c> literally, but it has no way to escape a quote, and it expands <c>%name%</c>
+    /// wherever it appears. A torrent's name is chosen by whoever made the torrent, so a quote in it
+    /// would end the quoting and let the rest of the name run as commands. Anything containing one
+    /// of those is refused rather than escaped, because there is no escaping that cmd.exe honours.
+    /// </para>
+    /// </remarks>
+    private static ProcessStartInfo? BuildWindowsCommandScriptStartInfo(string programPath, string arguments)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe"
-        };
+        var parts = new List<string> { programPath };
+        parts.AddRange(SplitArguments(arguments));
 
-        startInfo.ArgumentList.Add("/d");
-        startInfo.ArgumentList.Add("/c");
-        var command = new StringBuilder(QuoteForCommandShell(programPath));
-        foreach (var argument in SplitArguments(arguments))
+        var command = new StringBuilder();
+        foreach (var part in parts)
         {
-            command.Append(' ');
-            command.Append(QuoteForCommandShell(argument));
+            if (!IsSafeForCommandShell(part))
+            {
+                return null;
+            }
+
+            if (command.Length > 0)
+            {
+                command.Append(' ');
+            }
+
+            command.Append('"').Append(part).Append('"');
         }
 
-        startInfo.ArgumentList.Add(command.ToString());
-        return startInfo;
+        // /s: strip only the outer pair of quotes and keep the rest of the line exactly as written.
+        // /v:off: delayed expansion can be switched on for every cmd.exe in the registry, and would
+        // then expand !name! anywhere on the line and drop a lone ! from a name.
+        return new ProcessStartInfo
+        {
+            FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
+            Arguments = $"/d /v:off /s /c \"{command}\""
+        };
     }
 
-    private static string QuoteForCommandShell(string value)
+    internal static bool IsSafeForCommandShell(string value) =>
+        value.AsSpan().IndexOfAny("\"%\r\n\0") < 0;
+
+    private static readonly char[] UnsafeForCommandShell = ['"', '%', '\r', '\n', '\0'];
+
+    /// <summary>
+    /// What, in the action as written and before any torrent's details are filled in, a command
+    /// script cannot be given; <see langword="null"/> if nothing, or if the program is not a command
+    /// script on this system. The quotes that group the template's arguments are not part of them.
+    /// </summary>
+    /// <remarks>
+    /// Shared by the run, which says it after the fact, and the settings screen, which says it while
+    /// the action is being written - so the action is not found to be unrunnable one finished
+    /// download at a time.
+    /// </remarks>
+    internal static CommandScriptProblem? FindCommandScriptProblem(string programPath, string argumentsTemplate)
     {
-        return $"\"{value.Replace("\"", "\\\"", StringComparison.Ordinal).Replace("%", "%%", StringComparison.Ordinal)}\"";
+        var path = programPath.Trim();
+        var extension = Path.GetExtension(path);
+        if (!OperatingSystem.IsWindows()
+            || !(extension.Equals(".bat", StringComparison.OrdinalIgnoreCase) || extension.Equals(".cmd", StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        if (path.IndexOfAny(UnsafeForCommandShell) is var inPath and >= 0)
+        {
+            return new CommandScriptProblem(InProgramPath: true, path[inPath]);
+        }
+
+        foreach (var part in SplitArguments(argumentsTemplate))
+        {
+            if (part.IndexOfAny(UnsafeForCommandShell) is var inPart and >= 0)
+            {
+                return new CommandScriptProblem(InProgramPath: false, part[inPart]);
+            }
+        }
+
+        return null;
     }
+
+    /// <summary>The character, as a reader would name it.</summary>
+    internal static string DescribeCharacter(char character) => character switch
+    {
+        '"' => Resources.CompletionAction_CharacterQuote,
+        '%' => Resources.CompletionAction_CharacterPercent,
+        '\r' or '\n' => Resources.CompletionAction_CharacterLineBreak,
+        _ => Resources.CompletionAction_CharacterControl
+    };
 
     private static ProcessStartInfo BuildPowerShellScriptStartInfo(string programPath, string arguments)
     {
@@ -373,3 +474,6 @@ internal sealed class CompletionActionRunner : ICompletionActionRunner
         }
     }
 }
+
+/// <summary>Something in a completion action that a command script cannot be given, and where.</summary>
+internal readonly record struct CommandScriptProblem(bool InProgramPath, char Character);
