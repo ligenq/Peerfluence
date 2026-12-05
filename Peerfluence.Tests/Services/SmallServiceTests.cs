@@ -43,10 +43,6 @@ public sealed class AppMessengerTests
 /// <summary>
 /// The current language, and the strings read through it.
 /// </summary>
-/// <remarks>
-/// Shares a collection with the display-name tests because the culture these set is process-wide:
-/// run in parallel, this switching to Swedish decides what those read.
-/// </remarks>
 [Collection("Localization")]
 public sealed class LocalizationServiceTests
 {
