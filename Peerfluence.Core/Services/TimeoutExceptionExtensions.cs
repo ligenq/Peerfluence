@@ -1,6 +1,6 @@
 namespace Peerfluence.Core.Services;
 
-internal static class TimeoutExceptionExtensions
+public static class TimeoutExceptionExtensions
 {
     /// <summary>
     /// Whether this came from waiting for <paramref name="work"/> rather than from the work itself.

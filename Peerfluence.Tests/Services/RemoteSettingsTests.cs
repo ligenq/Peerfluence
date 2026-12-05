@@ -28,7 +28,40 @@ public sealed class RemoteSettingsTests
 
         settings.Username = "peerfluence";
 
+        // A username alone lets in anyone who sends it with an empty password.
+        Assert.False(settings.IsUsable);
+
+        settings.Password = "secret";
+
         Assert.True(settings.IsUsable);
+    }
+
+    /// <summary>
+    /// The settings screen writes as the user types, so the credentials can be cleared while a
+    /// listener bound to every interface is still running. Checked per request, an empty username
+    /// would then mean "no authentication" to anyone on the network.
+    /// </summary>
+    [Fact]
+    public void ClearedCredentials_StopAListenerOpenToTheNetworkFromServing()
+    {
+        var settings = new RemoteSettings { Enabled = true, AllowRemoteConnections = true, Username = "peerfluence", Password = "secret" };
+        Assert.True(settings.MayServe(listeningBeyondThisMachine: true));
+
+        settings.Username = string.Empty;
+        Assert.False(settings.MayServe(listeningBeyondThisMachine: true));
+
+        settings.Username = "peerfluence";
+        settings.Password = string.Empty;
+        Assert.False(settings.MayServe(listeningBeyondThisMachine: true));
+    }
+
+    [Fact]
+    public void ALoopbackListener_ServesWithoutCredentials()
+    {
+        var settings = new RemoteSettings { Enabled = true, AllowRemoteConnections = true };
+
+        // Turning on network access later does not rebind a listener only this machine can reach.
+        Assert.True(settings.MayServe(listeningBeyondThisMachine: false));
     }
 
     [Fact]

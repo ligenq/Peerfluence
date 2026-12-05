@@ -24,6 +24,12 @@ public sealed class Toast
 
     public string? Message { get; init; }
 
+    /// <summary>
+    /// A note about the message rather than part of it - how many like it came before - shown quieter
+    /// so the message itself still leads.
+    /// </summary>
+    public string? Footnote { get; init; }
+
     public ToastSeverity Severity { get; init; } = ToastSeverity.Information;
 
     /// <summary>Run when the toast is clicked, in addition to dismissing it.</summary>

@@ -260,7 +260,9 @@ public class AddTorrentOptionsViewModelTests
         Assert.Equal(2, sut.FileCount);
         Assert.Equal(12, sut.PieceCount);
         Assert.Equal(16384, sut.PieceSizeBytes);
-        Assert.Equal(Path.Combine("C:\\Downloads", "Resolved torrent"), sut.DownloadPath);
+        // No torrent file in this preview, so it is still added as a magnet, and the service gives it
+        // its own folder in this one once the engine has the metadata.
+        Assert.Equal("C:\\Downloads", sut.DownloadPath);
         Assert.True(sut.HasFiles);
         Assert.False(sut.IsMetadataPending);
         Assert.Equal($"udp://tracker.example:80{Environment.NewLine}https://tracker.two/announce", sut.ExistingTrackers);
@@ -278,6 +280,169 @@ public class AddTorrentOptionsViewModelTests
                 Assert.Equal("b.bin", file.Path);
                 Assert.Equal(200, file.SizeBytes);
             });
+    }
+
+    /// <summary>
+    /// A category's folder is shared by every download filed under it. A magnet with its metadata is
+    /// added as a torrent file, exactly where it is told, so it has to be given its own folder there
+    /// or its files land loose among the others - whichever of the two arrives first.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AMagnetFiledUnderACategory_GetsItsOwnFolderThereOnceItsNameIsKnown(bool categoryFirst)
+    {
+        var categories = Substitute.For<ITorrentCategoryService>();
+        categories.Categories.Returns([new TorrentCategory("Movies", "D:\\Movies")]);
+        categories.ResolveSavePath("Movies").Returns("D:\\Movies");
+        var sut = AddTorrentOptionsViewModel.CreateForMagnet(
+            "magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&dn=Test",
+            Substitute.For<ITorrentService>(),
+            Substitute.For<ITopLevelService>(),
+            CreateSettingsService("C:\\Downloads"), categories);
+        var torrentFile = new TorrentFileBuilder().WithName("Film").AddFile("film.mkv", new byte[10]).AddFile("film.nfo", new byte[10]).Build();
+        var preview = new MagnetMetadataPreview(
+            "Film", torrentFile.InfoHash.ToString(), "V1", 20, 2, 1, 16384, IsPrivate: false,
+            [new MagnetMetadataPreviewFile(0, "film.mkv", 10), new MagnetMetadataPreviewFile(1, "film.nfo", 10)],
+            [], torrentFile);
+
+        if (categoryFirst)
+        {
+            sut.SelectedCategory = "Movies";
+            // No name yet: the category's folder, and the service gives it its own once it has one.
+            Assert.Equal("D:\\Movies", sut.DownloadPath);
+            sut.ApplyMetadataPreview(preview);
+        }
+        else
+        {
+            sut.ApplyMetadataPreview(preview);
+            sut.SelectedCategory = "Movies";
+        }
+
+        Assert.Equal(Path.Combine("D:\\Movies", "Film"), sut.DownloadPath);
+    }
+
+    /// <summary>
+    /// Before the preview a magnet's folder is where it goes, and the service gives it a folder of its
+    /// own there. Once the preview arrives it is added as a torrent file instead, exactly where it is
+    /// told. A folder picked by hand used to be taken as the download's own folder from then on, so
+    /// the same choice put the files loose or in a folder of their own depending on whether Add
+    /// waited for the preview.
+    /// </summary>
+    [Fact]
+    public void AFolderPickedBeforeThePreview_GetsTheDownloadsOwnFolderInsideIt()
+    {
+        var sut = AddTorrentOptionsViewModel.CreateForMagnet(
+            "magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&dn=Test",
+            Substitute.For<ITorrentService>(),
+            Substitute.For<ITopLevelService>(),
+            CreateSettingsService("C:\\Downloads"), Substitute.For<ITorrentCategoryService>());
+
+        sut.DownloadPath = "D:\\Shows";
+        sut.ApplyMetadataPreview(FilmPreview());
+
+        Assert.Equal(Path.Combine("D:\\Shows", "Film"), sut.DownloadPath);
+    }
+
+    /// <summary>
+    /// Once the preview is in, the field shows the download's own folder, so a folder picked then is
+    /// taken as it stands. A second preview must not nest it again.
+    /// </summary>
+    [Fact]
+    public void AFolderPickedAfterThePreview_IsTakenAsItStands()
+    {
+        var sut = AddTorrentOptionsViewModel.CreateForMagnet(
+            "magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&dn=Test",
+            Substitute.For<ITorrentService>(),
+            Substitute.For<ITopLevelService>(),
+            CreateSettingsService("C:\\Downloads"), Substitute.For<ITorrentCategoryService>());
+        sut.ApplyMetadataPreview(FilmPreview());
+
+        sut.DownloadPath = "D:\\Shows\\Exactly here";
+        sut.ApplyMetadataPreview(FilmPreview());
+
+        Assert.Equal("D:\\Shows\\Exactly here", sut.DownloadPath);
+    }
+
+    /// <summary>
+    /// Until the name is known, the folder shown is where the download goes, not its own folder.
+    /// Shown as just D:\Downloads, it read as the place the files would land.
+    /// </summary>
+    [Fact]
+    public void AMagnetWithoutItsName_SaysItGetsAFolderOfItsOwnInside_UntilThePreviewNamesIt()
+    {
+        var sut = AddTorrentOptionsViewModel.CreateForMagnet(
+            "magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&dn=Test",
+            Substitute.For<ITorrentService>(),
+            Substitute.For<ITopLevelService>(),
+            CreateSettingsService("C:\\Downloads"), Substitute.For<ITorrentCategoryService>());
+        Assert.True(sut.GetsItsOwnFolderInside);
+
+        sut.ApplyMetadataPreview(FilmPreview());
+
+        Assert.False(sut.GetsItsOwnFolderInside);
+    }
+
+    /// <summary>
+    /// The preview naming the folder used to append the name to whatever the field held at that
+    /// moment, including a path still being typed. It waits until the field is left, and is then
+    /// applied to what was typed.
+    /// </summary>
+    [Fact]
+    public void APreviewArrivingWhileTheFolderIsTyped_WaitsUntilTheFieldIsLeft()
+    {
+        var sut = AddTorrentOptionsViewModel.CreateForMagnet(
+            "magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&dn=Test",
+            Substitute.For<ITorrentService>(),
+            Substitute.For<ITopLevelService>(),
+            CreateSettingsService("C:\\Downloads"), Substitute.For<ITorrentCategoryService>());
+
+        sut.IsEditingDownloadPath = true;
+        sut.DownloadPath = "D:\\Sho";
+        sut.ApplyMetadataPreview(FilmPreview());
+        Assert.Equal("D:\\Sho", sut.DownloadPath);
+        Assert.True(sut.GetsItsOwnFolderInside);
+
+        sut.DownloadPath = "D:\\Shows";
+        sut.IsEditingDownloadPath = false;
+
+        Assert.Equal(Path.Combine("D:\\Shows", "Film"), sut.DownloadPath);
+        Assert.False(sut.GetsItsOwnFolderInside);
+    }
+
+    /// <summary>
+    /// Enter adds without leaving the field, so a name still waiting for it is given on the way out.
+    /// </summary>
+    [Fact]
+    public async Task AddingWhileStillInTheField_StillGivesTheDownloadItsOwnFolder()
+    {
+        var preview = FilmPreview();
+        var torrentService = Substitute.For<ITorrentService>();
+        PeerSharp.Config.AddTorrentOptions? used = null;
+        torrentService
+            .AddTorrentAsync(preview.TorrentFile!, Arg.Do<PeerSharp.Config.AddTorrentOptions>(o => used = o), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Substitute.For<ITorrent>()));
+        var sut = AddTorrentOptionsViewModel.CreateForMagnet(
+            "magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&dn=Test",
+            torrentService,
+            Substitute.For<ITopLevelService>(),
+            CreateSettingsService("C:\\Downloads"), Substitute.For<ITorrentCategoryService>());
+        sut.IsEditingDownloadPath = true;
+        sut.DownloadPath = "D:\\Shows";
+        sut.ApplyMetadataPreview(preview);
+
+        await sut.AddCommand.ExecuteAsync(null);
+
+        Assert.Equal(Path.Combine("D:\\Shows", "Film"), used?.DownloadPath);
+    }
+
+    private static MagnetMetadataPreview FilmPreview()
+    {
+        var torrentFile = new TorrentFileBuilder().WithName("Film").AddFile("film.mkv", new byte[10]).AddFile("film.nfo", new byte[10]).Build();
+        return new MagnetMetadataPreview(
+            "Film", torrentFile.InfoHash.ToString(), "V1", 20, 2, 1, 16384, IsPrivate: false,
+            [new MagnetMetadataPreviewFile(0, "film.mkv", 10), new MagnetMetadataPreviewFile(1, "film.nfo", 10)],
+            [], torrentFile);
     }
 
     [Fact]
@@ -358,10 +523,9 @@ public class AddTorrentOptionsViewModelTests
             Assert.Equal(1, sut.FileCount);
             Assert.Single(sut.Files);
 
-            // Landed in its own folder under the download root rather than loose in it.
-            Assert.Equal(
-                Path.Combine(@"C:\Downloads", "peerfluence-round-trip.bin"),
-                sut.DownloadPath);
+            // One file is its own name, so it goes in the download root itself - not in a folder named
+            // after it, which put it at Downloads/name/name.
+            Assert.Equal(@"C:\Downloads", sut.DownloadPath);
         }
         finally
         {

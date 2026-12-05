@@ -87,6 +87,28 @@ public class EntryPointTests
     }
 
     /// <summary>
+    /// A stop that overran its deadline is the one most likely to have left the engine still saving,
+    /// and also the one where a service giving up can throw out of the host's stop. Returning from
+    /// the entry point then ended the process mid-save.
+    /// </summary>
+    [Fact]
+    public void AStopThatThrows_StillWaitsForTheEngineToFinishSaving()
+    {
+        var engine = Substitute.For<ITorrentEngineService>();
+        engine.WaitForShutdownAsync(Arg.Any<TimeSpan>()).Returns(true);
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(ITorrentEngineService)).Returns(engine);
+        var host = Substitute.For<IHost>();
+        host.Services.Returns(services);
+        host.StopAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new OperationCanceledException("a service gave up at the deadline")));
+
+        Assert.Throws<OperationCanceledException>(() => Peerfluence.Program.StopHost(host, TimeSpan.FromSeconds(3)));
+
+        _ = engine.Received(1).WaitForShutdownAsync(Arg.Any<TimeSpan>());
+    }
+
+    /// <summary>
     /// A magnet link clicked while the application is open starts a second process that only hands
     /// the link over. It used to empty the running instance's log on the way.
     /// </summary>

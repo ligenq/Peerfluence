@@ -55,8 +55,7 @@ public sealed class LocalTransferTests : IDisposable
     [Fact]
     public async Task ADownloadedTorrent_KeepsEverythingThroughARename_APause_AndACrash()
     {
-        await File.WriteAllBytesAsync(Path.Combine(SeedDirectory, "first.bin"), _first, Token);
-        await File.WriteAllBytesAsync(Path.Combine(SeedDirectory, "second.bin"), _second, Token);
+        await SeedPairAsync();
         var torrent = new TorrentFileBuilder()
             .WithName("pair")
             .WithPieceLength(256 * 1024)
@@ -76,8 +75,13 @@ public sealed class LocalTransferTests : IDisposable
         {
             string hash = torrent.InfoHash.ToHexString();
             await rpc.AddAsync($"magnet:?xt=urn:btih:{hash}&dn=pair&x.pe=127.0.0.1:{seedPort}", DownloadDirectory, metainfo: false);
-            await rpc.UntilAsync(t => t.GetProperty("percentDone").GetDouble() == 1, "the download to finish", seconds: 120);
-            await AssertFilesAsync("first.bin", "second.bin");
+            // Finished where download-dir joined with its name says, as a Transmission client looks for
+            // it: the magnet lands in download-dir and moves into its own folder once named, so finished
+            // alone does not say the move has happened.
+            await rpc.UntilAsync(
+                t => t.GetProperty("percentDone").GetDouble() == 1 && File.Exists(Path.Combine(DownloadDirectory, "pair", "second.bin")),
+                "the download to finish in its own folder", seconds: 120);
+            await AssertFilesAsync(Path.Combine("pair", "first.bin"), Path.Combine("pair", "second.bin"));
 
             // The seeder goes, so nothing below can be put right by downloading it again.
             seeder.ShutDown();
@@ -94,8 +98,8 @@ public sealed class LocalTransferTests : IDisposable
             await rpc.CallAsync("torrent-start");
             await rpc.UntilAsync(t => t.GetProperty("status").GetInt32() == 6, "it to seed again");
             Assert.Equal(1, (await rpc.SingleTorrentAsync()).GetProperty("percentDone").GetDouble());
-            await AssertFilesAsync("first.bin", "renamed.bin");
-            Assert.False(File.Exists(Path.Combine(DownloadDirectory, "second.bin")), "the old name came back");
+            await AssertFilesAsync(Path.Combine("pair", "first.bin"), Path.Combine("pair", "renamed.bin"));
+            Assert.False(File.Exists(Path.Combine(DownloadDirectory, "pair", "second.bin")), "the old name came back");
 
             // Paused and closed: it comes back paused, and resumes to where it was.
             await downloader.CallToolAsync("invoke_ui_action", new() { ["actionName"] = "pause_all" }, Token);
@@ -115,7 +119,7 @@ public sealed class LocalTransferTests : IDisposable
             downloader = downloader.Restart();
             await rpc.UntilAsync(t => t.GetProperty("status").GetInt32() == 6, "it to seed after a crash", seconds: 60);
             Assert.Equal(1, (await rpc.SingleTorrentAsync()).GetProperty("percentDone").GetDouble());
-            await AssertFilesAsync("first.bin", "renamed.bin");
+            await AssertFilesAsync(Path.Combine("pair", "first.bin"), Path.Combine("pair", "renamed.bin"));
         }
         finally
         {
@@ -244,8 +248,7 @@ public sealed class LocalTransferTests : IDisposable
     [Fact]
     public async Task AMultiFileMagnetWithNoFolderChosen_MovesIntoItsOwnFolder_LeavingNothingBehind()
     {
-        await File.WriteAllBytesAsync(Path.Combine(SeedDirectory, "first.bin"), _first, Token);
-        await File.WriteAllBytesAsync(Path.Combine(SeedDirectory, "second.bin"), _second, Token);
+        await SeedPairAsync();
         var torrent = new TorrentFileBuilder()
             .WithName("pair")
             .WithPieceLength(256 * 1024)
@@ -283,6 +286,18 @@ public sealed class LocalTransferTests : IDisposable
             t => t.GetProperty("status").GetInt32() == 6 && t.GetProperty("percentDone").GetDouble() == 1
                 && landsAt.All(name => File.Exists(Path.Combine(DownloadDirectory, name))),
             "the download to finish in its own folder", seconds: 60);
+    }
+
+    /// <summary>
+    /// The two-file torrent's data where a seeder added with download-dir has it: in a folder named for
+    /// the torrent inside that directory, as in Transmission, rather than loose in the directory.
+    /// </summary>
+    private async Task SeedPairAsync()
+    {
+        var pair = Path.Combine(SeedDirectory, "pair");
+        Directory.CreateDirectory(pair);
+        await File.WriteAllBytesAsync(Path.Combine(pair, "first.bin"), _first, Token);
+        await File.WriteAllBytesAsync(Path.Combine(pair, "second.bin"), _second, Token);
     }
 
     private async Task AssertFilesAsync(string first, string second)

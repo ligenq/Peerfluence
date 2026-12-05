@@ -126,7 +126,7 @@ internal sealed class Program
             // StartWithClassicDesktopLifetime returns, so any await that captures it
             // would deadlock.
             SynchronizationContext.SetSynchronizationContext(null);
-            host.StopAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
+            StopHost(host, TimeSpan.FromSeconds(3));
         }
         catch (Exception ex) when (smokeTest)
         {
@@ -280,9 +280,46 @@ internal sealed class Program
         settings.SaveAsync(CancellationToken.None).GetAwaiter().GetResult();
 
         SynchronizationContext.SetSynchronizationContext(null);
-        host.StopAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+        StopHost(host, TimeSpan.FromSeconds(15));
 
         Console.WriteLine("smoke test: started, resolved and stopped cleanly");
+    }
+
+    /// <summary>
+    /// How long the engine may go on saving the session and flushing files after the host's own
+    /// deadline. The window is already gone, so this costs nobody a wait they can see.
+    /// </summary>
+    private static readonly TimeSpan EngineShutdownGrace = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Stops the host, then waits for the engine to finish, because returning from Main ends the
+    /// process wherever the engine has got to.
+    /// </summary>
+    /// <remarks>
+    /// The host's deadline is shared by every service, and the engine's disposal carries on past it.
+    /// Leaving it there meant a slow disk, or a stop flushing files written since the last save, lost
+    /// that progress and had it checked or downloaded again on the next start.
+    ///
+    /// <para>
+    /// Waited for even when the stop throws. A service that gives up at the deadline can throw out
+    /// of it, and a stop that overran its deadline is the one most likely to have left the engine
+    /// still saving.
+    /// </para>
+    /// </remarks>
+    internal static void StopHost(IHost host, TimeSpan deadline)
+    {
+        try
+        {
+            host.StopAsync(deadline).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            host.Services
+                .GetRequiredService<ITorrentEngineService>()
+                .WaitForShutdownAsync(EngineShutdownGrace)
+                .GetAwaiter()
+                .GetResult();
+        }
     }
 
     private static string? GetOptionValue(string[] args, params string[] names)

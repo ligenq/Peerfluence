@@ -56,8 +56,7 @@ the palette, since the palette's ink is dark under this variant; `Midnight.axaml
 chrome's own foregrounds for that reason.
 
 Both Midnight variants offer the same accents, derived in opposite directions: lifted toward white
-to read on indigo, darkened toward the ink to read on white. Generate them with
-`tools/generate-midnight-accents.py midnight` and `... light`.
+to read on indigo, darkened toward the ink to read on white.
 
 Open Sans is licensed under the SIL Open Font License 1.1; `OFL.txt` ships in this package.
 
@@ -82,8 +81,7 @@ The accents Midnight does share with Light and Dark are tuned for it rather than
 Dark's tints are mixed toward near-black, which goes muddy on indigo, and its white-on-accent
 pairings fall as low as 2.54:1. Midnight's are mixed toward its own surface and lifted toward
 white only as far as WCAG AA requires against the surfaces each accent actually sits on, which
-four of them did not need at all. Regenerate with `tools/generate-midnight-accents.py`; a test
-re-measures every accent and fails below 4.5:1.
+four of them did not need at all. A test re-measures every accent and fails below 4.5:1.
 
 Requires Avalonia 12.1 and .NET 10. The theme library supports trimming and NativeAOT; the gallery
 is a separate development tool and is not shipped with Peerfluence.

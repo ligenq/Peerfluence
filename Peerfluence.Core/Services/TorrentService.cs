@@ -122,14 +122,27 @@ public sealed partial class TorrentService : ITorrentService
 
     public async Task<ITorrent> AddTorrentFromUrlAsync(string url, AddTorrentOptions? options = null, CancellationToken cancellationToken = default)
     {
+        var torrentFile = await DownloadTorrentAsync(url, cancellationToken).ConfigureAwait(false);
+
+        return await AddTorrentAsync(torrentFile, options, cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<TorrentFile> LoadTorrentAsync(string source, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        return source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? DownloadTorrentAsync(source, cancellationToken)
+            : TorrentFile.LoadAsync(source, cancellationToken);
+    }
+
+    private async Task<TorrentFile> DownloadTorrentAsync(string url, CancellationToken cancellationToken)
+    {
         var data = await _httpClient.GetByteArrayAsync(url, cancellationToken).ConfigureAwait(false);
 
         // Parsed here rather than written to a temporary file and loaded back: the bytes are already
         // in hand, and something that turns out not to be a torrent should fail before anything
         // touches the disk.
-        var torrentFile = TorrentFile.Parse(data);
-
-        return await AddTorrentAsync(torrentFile, options, cancellationToken).ConfigureAwait(false);
+        return TorrentFile.Parse(data);
     }
 
     public async Task<ITorrent> AddTorrentAsync(TorrentFile torrentFile, AddTorrentOptions? options = null, CancellationToken cancellationToken = default)
@@ -139,7 +152,7 @@ public sealed partial class TorrentService : ITorrentService
         if (string.IsNullOrEmpty(options.DownloadPath))
         {
             var basePath = _engineService.Engine.Settings.Files.DefaultDownloadPath;
-            options.DownloadPath = TorrentFolder.Within(basePath, torrentFile.Name);
+            options.DownloadPath = TorrentFolder.For(basePath, torrentFile);
         }
 
         ApplySeedingDefaults(options);
@@ -399,7 +412,22 @@ public sealed partial class TorrentService : ITorrentService
     }
 
     /// <summary>
-    /// Moves a torrent that landed in the download root into its own folder, once metadata names it.
+    /// Moves a magnet that was added to a shared folder into its own folder there, once metadata
+    /// names it.
+    ///
+    /// <para>
+    /// Any folder, not only the default one: a category's folder, a Transmission client's
+    /// download-dir and a folder picked in the add dialog are all chosen before the magnet has a name,
+    /// so they are where it goes rather than what it is called. Every magnet is added that way. The
+    /// add dialog gives a download its own folder only once it has the metadata, and it then adds a
+    /// torrent file rather than a magnet.
+    /// </para>
+    ///
+    /// <para>
+    /// Not decided from the folder's name. A shared folder can happen to have the torrent's name -
+    /// a category called Linux and a torrent called linux - and its files would then go loose among
+    /// the other downloads there.
+    /// </para>
     ///
     /// <para>
     /// Runs unawaited, so the token is what stops a stop/re-path/restart sequence from continuing
@@ -412,15 +440,14 @@ public sealed partial class TorrentService : ITorrentService
         try
         {
             var currentPath = torrent.Files.DownloadPath;
-            var defaultRoot = _engineService.Engine.Settings.Files.DefaultDownloadPath;
 
             // A single file is all the torrent has, so it needs no folder, and it could not have this
             // one anyway: the folder would have the name of the file that is already there.
-            if (string.Equals(currentPath, defaultRoot, StringComparison.OrdinalIgnoreCase)
+            if (!string.IsNullOrWhiteSpace(currentPath)
                 && torrent.GetAllFileInfo().Count != 1
                 && IsRegistered(torrent))
             {
-                var uniquePath = TorrentFolder.Within(defaultRoot, torrent.Name);
+                var uniquePath = TorrentFolder.Within(currentPath, torrent.Name);
 
                 wasStarted = torrent.Started;
                 if (wasStarted)

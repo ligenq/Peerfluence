@@ -100,7 +100,65 @@ public partial class AddTorrentOptionsViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
+    [NotifyPropertyChangedFor(nameof(GetsItsOwnFolderInside))]
     private string _downloadPath = string.Empty;
+
+    /// <summary>
+    /// A preview's own folder that is waiting for the reader to finish typing the folder it goes in.
+    /// </summary>
+    private bool _ownFolderPending;
+
+    /// <summary>
+    /// Whether the folder shown is the one the download goes in rather than the download's own
+    /// folder: a magnet with no name yet, or a preview waiting to add its name. Said under the field,
+    /// because otherwise <c>D:\Movies</c> is shown and <c>D:\Movies\Film</c> is what happens.
+    /// </summary>
+    public bool GetsItsOwnFolderInside =>
+        !string.IsNullOrWhiteSpace(DownloadPath)
+        && _existingSslTorrent is null
+        && ((_isMagnet && _previewTorrentFile is null) || _ownFolderPending);
+
+    /// <summary>
+    /// Whether the reader is in the destination field. Set by the view, which is what knows.
+    /// </summary>
+    /// <remarks>
+    /// A preview arriving gives the folder the download's name. Done while someone is typing, it
+    /// appended the name to a half-typed path under their cursor, so it waits until they leave the
+    /// field and is then applied to what they typed.
+    /// </remarks>
+    public bool IsEditingDownloadPath
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            if (!value)
+            {
+                ApplyPendingOwnFolder();
+            }
+        }
+    }
+
+    private void ApplyPendingOwnFolder()
+    {
+        if (!_ownFolderPending)
+        {
+            return;
+        }
+
+        _ownFolderPending = false;
+        if (!string.IsNullOrWhiteSpace(DownloadPath))
+        {
+            DownloadPath = FolderFor(DownloadPath.Trim());
+        }
+
+        OnPropertyChanged(nameof(GetsItsOwnFolderInside));
+    }
 
     [ObservableProperty]
     private bool _startImmediately = true;
@@ -258,8 +316,23 @@ public partial class AddTorrentOptionsViewModel : ViewModelBase
             return;
         }
 
-        DownloadPath = _isMagnet ? savePath : TorrentFolder.Within(savePath, Name);
+        // A magnet whose metadata has not arrived has no name to give a folder yet. It goes to the
+        // category's folder itself, and the service moves it into its own folder there once the
+        // metadata names it. Once the preview has the name, it is added as a torrent and gets its
+        // folder here, as a torrent file does.
+        // Named here already, so a name still waiting for the field to be left is not added twice.
+        _ownFolderPending = false;
+        DownloadPath = _isMagnet && _previewTorrentFile is null ? savePath : FolderFor(savePath);
+        OnPropertyChanged(nameof(GetsItsOwnFolderInside));
     }
+
+    /// <summary>
+    /// Where the download goes when <paramref name="root"/> is the folder chosen for it: its own folder
+    /// there for several files, the folder itself for one - the layout the service and Transmission
+    /// clients use, so what is shown here is where it lands.
+    /// </summary>
+    private string FolderFor(string root) =>
+        _previewTorrentFile is { } torrentFile ? TorrentFolder.For(root, torrentFile) : TorrentFolder.Within(root, Name);
 
     public static async Task<AddTorrentOptionsViewModel> CreateForTorrentFileAsync(
         string torrentPath,
@@ -291,7 +364,7 @@ public partial class AddTorrentOptionsViewModel : ViewModelBase
             IsPrivate = torrentFile.IsPrivate,
             IsSsl = torrentFile.IsSsl,
             ExistingTrackers = string.Join(Environment.NewLine, torrentFile.Trackers),
-            DownloadPath = TorrentFolder.Within(GetDefaultDownloadPath(settingsService), torrentFile.Name)
+            DownloadPath = TorrentFolder.For(GetDefaultDownloadPath(settingsService), torrentFile)
         };
 
         foreach (var file in torrentFile.GetFiles())
@@ -341,6 +414,7 @@ public partial class AddTorrentOptionsViewModel : ViewModelBase
 
     internal void ApplyMetadataPreview(MagnetMetadataPreview preview)
     {
+        var firstTorrentFile = _previewTorrentFile is null && preview.TorrentFile is not null;
         _previewTorrentFile = preview.TorrentFile;
         IsSsl = preview.TorrentFile?.IsSsl == true;
         Name = preview.Name;
@@ -353,11 +427,26 @@ public partial class AddTorrentOptionsViewModel : ViewModelBase
         IsPrivate = preview.IsPrivate;
         ExistingTrackers = string.Join(Environment.NewLine, preview.Trackers);
 
-        var defaultDownloadPath = GetDefaultDownloadPath(_settingsService);
-        if (string.Equals(DownloadPath, defaultDownloadPath, StringComparison.OrdinalIgnoreCase))
+        // Until now the folder was one for a magnet, which has no name to give a folder of its own:
+        // where it goes, whether the default, a category's or one picked by hand, and the service
+        // gives it its own folder there once the metadata names it. Added with the preview, it is a
+        // torrent file instead, which the service adds exactly where it is told, so it gets that
+        // folder here. Otherwise a folder picked before the preview would hold the download loose
+        // if Add waited for the preview, and in a folder of its own if it did not. A folder picked
+        // after the preview is shown with the name already in it, so it is taken as it stands.
+        //
+        // Not when the preview has no torrent file: it is still added as a magnet then, and the
+        // service would give it a folder inside this one.
+        if (firstTorrentFile && !string.IsNullOrWhiteSpace(DownloadPath))
         {
-            DownloadPath = TorrentFolder.Within(defaultDownloadPath, preview.Name);
+            _ownFolderPending = true;
+            if (!IsEditingDownloadPath)
+            {
+                ApplyPendingOwnFolder();
+            }
         }
+
+        OnPropertyChanged(nameof(GetsItsOwnFolderInside));
 
         Files.Clear();
         foreach (var file in preview.Files)
@@ -421,6 +510,8 @@ public partial class AddTorrentOptionsViewModel : ViewModelBase
             // the add no longer has to wait out an unwind that is already under way.
             CancelMetadataPreview();
 
+            // Enter adds without leaving the field, so a folder still waiting for its name gets it now.
+            ApplyPendingOwnFolder();
             var options = BuildOptions();
             options.SslCertificate = certificate;
             ITorrent added;

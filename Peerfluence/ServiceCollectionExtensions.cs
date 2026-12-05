@@ -159,7 +159,10 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<BandwidthScheduleHostedService>();
         services.AddHostedService<AutoSearchHostedService>();
         services.AddHostedService<McpServerHostedService>();
-        // Last of the servers, and does nothing unless switched on.
+        // Last of the servers, and does nothing unless switched on. What it did is kept apart, for
+        // the settings screen to show.
+        services.AddSingleton<RemoteControlStatus>();
+        services.AddSingleton<IRemoteControlStatus>(sp => sp.GetRequiredService<RemoteControlStatus>());
         services.AddHostedService<TransmissionRpcHostedService>();
         // Opt-in diagnostic; does nothing unless PEERFLUENCE_EXCEPTION_STATS is set.
         services.AddHostedService<ExceptionRateDiagnosticHostedService>();

@@ -38,4 +38,16 @@ public interface ITorrentEngineService : IAsyncDisposable
     Task LoadOptionalDataAsync(CancellationToken cancellationToken);
 
     Task ShutdownAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Waits for the disposal <see cref="ShutdownAsync"/> started, which saves the session and
+    /// flushes files, to finish. Returns <see langword="false"/> if it was still running when
+    /// <paramref name="timeout"/> ran out.
+    /// </summary>
+    /// <remarks>
+    /// The host's stop has a short deadline shared by every service, and disposal carries on past it.
+    /// The process ends when the entry point returns, wherever disposal has got to, so the entry
+    /// point waits here first rather than lose what a slow disk had not yet been given.
+    /// </remarks>
+    Task<bool> WaitForShutdownAsync(TimeSpan timeout);
 }

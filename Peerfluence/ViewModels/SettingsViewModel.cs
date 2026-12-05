@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -38,6 +39,7 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
     private readonly IInterfaceModeService _interfaceModeService;
     private readonly ITorrentSearchService _searchService;
     private readonly ITorrentCategoryService _categoryService;
+    private readonly IRemoteControlStatus _remoteStatus;
     private CancellationTokenSource? _autoSaveCts;
     private Task _pendingSave = Task.CompletedTask;
     private bool _suspendAutoSave;
@@ -55,9 +57,11 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
         IWindowsAssociationService windowsAssociationService,
         IInterfaceModeService interfaceModeService,
         ITorrentSearchService searchService,
-        ITorrentCategoryService categoryService)
+        ITorrentCategoryService categoryService,
+        IRemoteControlStatus remoteStatus)
     {
         _interfaceModeService = interfaceModeService;
+        _remoteStatus = remoteStatus;
         _searchService = searchService;
         _categoryService = categoryService;
         _settingsService = settingsService;
@@ -86,6 +90,7 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
         BrowseWatchFolderPathCommand = new AsyncRelayCommand(BrowseWatchFolderPathAsync);
         RefreshPortMappingCommand = new RelayCommand(RefreshPortMapping);
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync);
+        CopyRemoteReservationCommand = new AsyncRelayCommand(CopyRemoteReservationAsync);
         ApplyUpdateAndRestartCommand = new RelayCommand(ApplyUpdateAndRestart);
 
         SetInterfaceModeCommand = new AsyncRelayCommand<InterfaceMode>(SetInterfaceModeAsync);
@@ -103,6 +108,7 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
         WeakReferenceMessenger.Default.Register<ShowSearchSettingsMessage>(this, (_, _) => SelectedTabIndex = SearchTabIndex);
 
         PropertyChanged += OnSettingChanged;
+        _remoteStatus.Changed += OnRemoteStatusChanged;
     }
 
     /// <summary>
@@ -178,6 +184,16 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
         nameof(HasSearchStatusMessage),
         nameof(SelectedTabIndex),
         nameof(RemoteNeedsCredentials),
+        nameof(CompletionActionScriptWarning),
+        nameof(HasCompletionActionScriptWarning),
+        nameof(ShowRemoteCredentialsWarning),
+        nameof(RemoteCredentialsMessage),
+        nameof(RemoteIsRefusingEveryone),
+        nameof(RemoteStatusMessage),
+        nameof(RemoteReservationCommand),
+        nameof(HasRemoteReservationCommand),
+        nameof(RemoteStatusSeverity),
+        nameof(HasRemoteStatus),
         nameof(NewCategoryName),
         nameof(NewCategoryPath),
         nameof(ThemeVariantOptions),
@@ -200,9 +216,15 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
     /// </summary>
     private void OnSettingChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(RemoteEnabled) or nameof(RemoteAllowRemoteConnections) or nameof(RemoteUsername))
+        if (e.PropertyName is nameof(RemoteEnabled) or nameof(RemoteAllowRemoteConnections) or nameof(RemoteUsername) or nameof(RemotePassword))
         {
-            OnPropertyChanged(nameof(RemoteNeedsCredentials));
+            RaiseRemoteStatusChanged();
+        }
+
+        if (e.PropertyName is nameof(CompletionActionProgramPath) or nameof(CompletionActionArgumentsTemplate))
+        {
+            OnPropertyChanged(nameof(CompletionActionScriptWarning));
+            OnPropertyChanged(nameof(HasCompletionActionScriptWarning));
         }
 
         if (_suspendAutoSave || e.PropertyName is null || NotSettings.Contains(e.PropertyName))
@@ -481,7 +503,130 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
     /// anyone who can reach it the ability to add and delete downloads.
     /// </summary>
     public bool RemoteNeedsCredentials =>
-        RemoteEnabled && RemoteAllowRemoteConnections && string.IsNullOrWhiteSpace(RemoteUsername);
+        RemoteEnabled && RemoteAllowRemoteConnections && !RemoteHasCredentials;
+
+    /// <summary>The same test the listener applies to every request: a username, and a password.</summary>
+    private bool RemoteHasCredentials =>
+        !string.IsNullOrWhiteSpace(RemoteUsername) && !string.IsNullOrEmpty(RemotePassword);
+
+    /// <summary>
+    /// Whether the listener is still open to the network with the credentials gone: the moment
+    /// between clearing one and the save that closes it. It refuses everyone then, and the warning
+    /// below already says why, so the status says nothing of a listener about to close.
+    /// </summary>
+    public bool RemoteIsRefusingEveryone =>
+        _remoteStatus.State == RemoteControlState.Listening
+        && _remoteStatus.ReachableFromOtherMachines
+        && !RemoteHasCredentials;
+
+    /// <summary>
+    /// Shown whenever the credentials are missing for listening beyond this machine. It is the one
+    /// message for that case, whether the listener has yet to notice or already stopped: naming
+    /// the missing field is more use than saying the same thing in general terms.
+    /// </summary>
+    public bool ShowRemoteCredentialsWarning => RemoteNeedsCredentials;
+
+    /// <summary>Names what is missing, so nobody checks a username that is already there.</summary>
+    public string RemoteCredentialsMessage =>
+        (string.IsNullOrWhiteSpace(RemoteUsername), string.IsNullOrEmpty(RemotePassword)) switch
+        {
+            (true, false) => Properties.Resources.Settings_Remote_NeedsUsername,
+            (false, true) => Properties.Resources.Settings_Remote_NeedsPassword,
+            _ => Properties.Resources.Settings_Remote_NeedsCredentials
+        };
+
+    /// <summary>
+    /// What the listener is doing, now that it follows every save: where it listens, or why it
+    /// could not. Nothing while it is off, or while the credentials warning already explains why.
+    /// </summary>
+    public string? RemoteStatusMessage => _remoteStatus.State switch
+    {
+        RemoteControlState.Listening when RemoteIsRefusingEveryone => null,
+        RemoteControlState.Listening when _remoteStatus.ReachableFromOtherMachines =>
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.Settings_Remote_Status_ListeningNetwork, _remoteStatus.Port),
+        RemoteControlState.Listening =>
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.Settings_Remote_Status_ListeningLocal, _remoteStatus.Port),
+        RemoteControlState.PortUnavailable =>
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.Settings_Remote_Status_PortUnavailable, _remoteStatus.Port),
+        RemoteControlState.NeedsUrlReservation =>
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.Settings_Remote_Status_NeedsUrlReservation, _remoteStatus.Port),
+        _ => null
+    };
+
+    public Peerfluence.Theme.Controls.ToastSeverity RemoteStatusSeverity => _remoteStatus.State switch
+    {
+        RemoteControlState.PortUnavailable or RemoteControlState.NeedsUrlReservation => Peerfluence.Theme.Controls.ToastSeverity.Error,
+        _ => Peerfluence.Theme.Controls.ToastSeverity.Information
+    };
+
+    /// <summary>The account a URL reservation is made for: this one, rather than everyone.</summary>
+    private static string CurrentWindowsUser() =>
+        string.IsNullOrEmpty(Environment.UserDomainName) ? Environment.UserName : $"{Environment.UserDomainName}\\{Environment.UserName}";
+
+    public bool HasRemoteStatus => RemoteStatusMessage is not null;
+
+    /// <summary>
+    /// The reservation Windows needs before the listener may answer other machines, for this port and
+    /// this account. Shown on a line of its own and copied whole: one character missed while
+    /// selecting it out of a sentence, and it fails.
+    /// </summary>
+    public string? RemoteReservationCommand => _remoteStatus.State == RemoteControlState.NeedsUrlReservation
+        ? $"netsh http add urlacl url=http://+:{_remoteStatus.Port}/transmission/rpc/ user={CurrentWindowsUser()}"
+        : null;
+
+    public bool HasRemoteReservationCommand => RemoteReservationCommand is not null;
+
+    public IAsyncRelayCommand CopyRemoteReservationCommand { get; }
+
+    private async Task CopyRemoteReservationAsync()
+    {
+        if (RemoteReservationCommand is not { } command)
+        {
+            return;
+        }
+
+        try
+        {
+            var clipboard = _topLevelService.GetClipboard();
+            await clipboard.SetTextAsync(command);
+            await clipboard.FlushAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = string.Format(System.Globalization.CultureInfo.CurrentCulture, Properties.Resources.Downloads_CopyFailed, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Runs on the interface thread. The listener starts and stops on the host's threads, not this
+    /// screen's; tests replace it so the change is seen at once.
+    /// </summary>
+    internal Action<Action> UIDispatcher { get; set; } = action =>
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(action);
+        }
+    };
+
+    private void OnRemoteStatusChanged(object? sender, EventArgs e) => UIDispatcher(RaiseRemoteStatusChanged);
+
+    private void RaiseRemoteStatusChanged()
+    {
+        OnPropertyChanged(nameof(RemoteNeedsCredentials));
+        OnPropertyChanged(nameof(RemoteIsRefusingEveryone));
+        OnPropertyChanged(nameof(ShowRemoteCredentialsWarning));
+        OnPropertyChanged(nameof(RemoteCredentialsMessage));
+        OnPropertyChanged(nameof(RemoteStatusMessage));
+        OnPropertyChanged(nameof(RemoteReservationCommand));
+        OnPropertyChanged(nameof(HasRemoteReservationCommand));
+        OnPropertyChanged(nameof(RemoteStatusSeverity));
+        OnPropertyChanged(nameof(HasRemoteStatus));
+    }
 
     // Categories
     public ObservableCollection<TorrentCategory> CategoryList { get; } = new();
@@ -923,6 +1068,20 @@ public sealed class SettingsViewModel : ViewModelBase, IFeatureViewModel
         get;
         set => SetProperty(ref field, value);
     } = string.Empty;
+
+    /// <summary>
+    /// Why a .bat or .cmd action as written can never run, said while it is being written. Found only
+    /// when a download finished, it failed once per download, each time in a toast.
+    /// </summary>
+    public string? CompletionActionScriptWarning =>
+        CompletionActionRunner.FindCommandScriptProblem(CompletionActionProgramPath, CompletionActionArgumentsTemplate) is { } problem
+            ? string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                problem.InProgramPath ? Properties.Resources.Settings_CompletionActionProgramUnsafe : Properties.Resources.Settings_CompletionActionArgumentsUnsafe,
+                CompletionActionRunner.DescribeCharacter(problem.Character))
+            : null;
+
+    public bool HasCompletionActionScriptWarning => CompletionActionScriptWarning is not null;
 
     /// <summary>
     /// Where the completion action runs. No longer shown on the settings screen.

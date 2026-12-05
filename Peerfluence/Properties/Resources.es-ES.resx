@@ -1177,6 +1177,9 @@ Peerfluence está bajo la MIT License. Al instalar o usar Peerfluence, reconoces
   <data name="CompletionAction_ErrorWorkingDirectoryNotFound" xml:space="preserve">
     <value>No se encontró el directorio de trabajo de la acción de finalización: {0}</value>
   </data>
+  <data name="CompletionAction_ErrorUnsafeForCommandScript" xml:space="preserve">
+    <value>No se ejecutó para {0}: a un script .bat o .cmd no se le pueden pasar de forma segura comillas, signos de porcentaje ni saltos de línea, y su línea de comandos contendría alguno. Use un script .ps1 o un programa.</value>
+  </data>
   <data name="CompletionAction_ErrorCouldNotStart" xml:space="preserve">
     <value>No se pudo iniciar la acción de finalización.</value>
   </data>
@@ -1392,9 +1395,6 @@ Peerfluence está bajo la MIT License. Al instalar o usar Peerfluence, reconoces
   </data>
   <data name="Settings_Remote_NeedsCredentials" xml:space="preserve">
     <value>Acceder desde otro equipo requiere un usuario y una contraseña. Sin ellos, el control remoto no se iniciará.</value>
-  </data>
-  <data name="Settings_Remote_RestartHint" xml:space="preserve">
-    <value>Los cambios aquí surten efecto la próxima vez que se inicie Peerfluence.</value>
   </data>
   <data name="Settings_Search_ProwlarrNeedsIndexerId" xml:space="preserve">
     <value>Dirección rellenada, pero sustituye el 1 por el id de tu indexador: Prowlarr da a cada indexador su propia dirección y no tiene una combinada. El id aparece en la barra de direcciones al abrir un indexador en Prowlarr.</value>
@@ -1719,5 +1719,56 @@ Peerfluence está bajo la MIT License. Al instalar o usar Peerfluence, reconoces
   </data>
   <data name="Simple_MoreActions" xml:space="preserve">
     <value>Más acciones para {0}</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningNetwork" xml:space="preserve">
+    <value>Escuchando en el puerto {0}. Otros equipos pueden acceder.</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningLocal" xml:space="preserve">
+    <value>Escuchando en el puerto {0}. Solo este equipo puede acceder.</value>
+  </data>
+  <data name="Settings_Remote_Status_PortUnavailable" xml:space="preserve">
+    <value>No está en marcha: no se pudo abrir el puerto {0}, probablemente porque lo usa otro programa. Elija otro puerto.</value>
+  </data>
+  <data name="Settings_Remote_NeedsPassword" xml:space="preserve">
+    <value>Para acceder desde otro equipo se necesita una contraseña además del nombre de usuario. Sin ella, el control remoto no se iniciará.</value>
+  </data>
+  <data name="Settings_Remote_NeedsUsername" xml:space="preserve">
+    <value>Para acceder desde otro equipo se necesita un nombre de usuario además de la contraseña. Sin él, el control remoto no se iniciará.</value>
+  </data>
+  <data name="AddTorrent_OwnFolderHint" xml:space="preserve">
+    <value>Lo que tenga más de un archivo recibe aquí una carpeta propia, con su nombre cuando lleguen los metadatos.</value>
+  </data>
+  <data name="CompletionAction_ErrorProgramUnsafeForCommandScript" xml:space="preserve">
+    <value>No se ejecutó para {0}: la ruta del programa contiene {1}, que no se puede pasar de forma segura a un script .bat o .cmd. Cambie la ruta o use un script .ps1 o un programa.</value>
+  </data>
+  <data name="CompletionAction_ErrorArgumentsUnsafeForCommandScript" xml:space="preserve">
+    <value>No se ejecutó para {0}: los argumentos contienen {1}, que no se puede pasar de forma segura a un script .bat o .cmd. Quite ese carácter o use un script .ps1 o un programa.</value>
+  </data>
+  <data name="Settings_CompletionActionProgramUnsafe" xml:space="preserve">
+    <value>No se ejecutará: la ruta del script contiene {0}, que no se puede pasar de forma segura a un script .bat o .cmd. Cambie la ruta o use un script .ps1 o un programa.</value>
+  </data>
+  <data name="Settings_CompletionActionArgumentsUnsafe" xml:space="preserve">
+    <value>No se ejecutará: los argumentos contienen {0}, que no se puede pasar de forma segura a un script .bat o .cmd. Quite ese carácter o use un script .ps1 o un programa.</value>
+  </data>
+  <data name="CompletionAction_CharacterQuote" xml:space="preserve">
+    <value>una comilla (")</value>
+  </data>
+  <data name="CompletionAction_CharacterPercent" xml:space="preserve">
+    <value>un signo de porcentaje (%)</value>
+  </data>
+  <data name="CompletionAction_CharacterLineBreak" xml:space="preserve">
+    <value>un salto de línea</value>
+  </data>
+  <data name="CompletionAction_CharacterControl" xml:space="preserve">
+    <value>un carácter de control</value>
+  </data>
+  <data name="Settings_Remote_Status_NeedsUrlReservation" xml:space="preserve">
+    <value>No está en marcha: Windows solo deja que un programa responda a otros equipos en el puerto {0} con una reserva de URL. Créela una vez con el comando de abajo, en un terminal como administrador.</value>
+  </data>
+  <data name="Notification_EarlierFailures" xml:space="preserve">
+    <value>Fallos anteriores: {0}</value>
+  </data>
+  <data name="Settings_Remote_CopyCommand" xml:space="preserve">
+    <value>Copiar comando</value>
   </data>
 </root>

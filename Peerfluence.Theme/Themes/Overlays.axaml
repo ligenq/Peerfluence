@@ -2,6 +2,14 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="using:Peerfluence.Theme.Controls">
 
+  <!-- Drawn rather than borrowed from a glyph font: the same outlines as the Material icons the
+       application uses, kept here because the theme carries no icon library of its own. -->
+  <StreamGeometry x:Key="PfCloseIcon">M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z</StreamGeometry>
+  <StreamGeometry x:Key="PfInfoBarInformationIcon">M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z</StreamGeometry>
+  <StreamGeometry x:Key="PfInfoBarSuccessIcon">M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z</StreamGeometry>
+  <StreamGeometry x:Key="PfInfoBarWarningIcon">M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16</StreamGeometry>
+  <StreamGeometry x:Key="PfInfoBarErrorIcon">M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z</StreamGeometry>
+
   <!-- Templates for the two overlay hosts. Both sit above the content and own no layout space. -->
 
   <ControlTheme x:Key="{x:Type controls:DialogHost}" TargetType="controls:DialogHost">
@@ -75,22 +83,35 @@
                            IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Foreground="{DynamicResource PfTextSecondary}"
                            TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Footnote}"
+                           IsVisible="{Binding Footnote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="{DynamicResource PfTextTertiary}"
+                           FontSize="{DynamicResource PfFontSmall}"
+                           Margin="0,2,0,0"
+                           TextWrapping="Wrap" />
               </StackPanel>
             </Button>
             <Button Name="PART_DismissToast" Grid.Column="1" Classes="ghost icon"
-                    VerticalAlignment="Top" Content="&#x2715;"
+                    VerticalAlignment="Top"
                     AutomationProperties.Name="{Binding $parent[controls:ToastHost].DismissLabel}"
-                    ToolTip.Tip="{Binding $parent[controls:ToastHost].DismissLabel}" />
+                    ToolTip.Tip="{Binding $parent[controls:ToastHost].DismissLabel}">
+              <!-- Smaller and quieter than the message's own icon, so it is found but does not lead. -->
+              <PathIcon Data="{StaticResource PfCloseIcon}" Width="10" Height="10" Foreground="{DynamicResource PfTextTertiary}" />
+            </Button>
           </Grid>
         </Border>
       </DataTemplate>
     </Setter>
   </ControlTheme>
 
+  <!-- Severity is carried three ways - the icon's shape, a tinted surface and its edge - and never by
+       the colour of the words alone, which is all it used to have. The words stay in the body colour
+       so they read as easily as the rest of the screen. -->
   <ControlTheme x:Key="{x:Type controls:InfoBar}" TargetType="controls:InfoBar">
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{DynamicResource PfSurfaceAlt}"
+        <Border Name="PART_Root"
+                Background="{DynamicResource PfSurfaceAlt}"
                 BorderBrush="{DynamicResource PfBorder}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource PfRadius}"
@@ -106,24 +127,67 @@
                     MinHeight="0"
                     VerticalAlignment="Center"
                     IsVisible="{TemplateBinding IsClosable}"
-                    Content="&#x2715;"
-                    FontSize="{DynamicResource PfFontSmall}"
-                    Foreground="{DynamicResource PfTextTertiary}" />
-            <TextBlock Name="PART_Message"
-                       Text="{TemplateBinding Message}"
-                       TextWrapping="Wrap"
-                       VerticalAlignment="Center" />
+                    Foreground="{DynamicResource PfTextTertiary}">
+              <PathIcon Data="{StaticResource PfCloseIcon}" Width="10" Height="10" Foreground="{DynamicResource PfTextTertiary}" />
+            </Button>
+            <PathIcon Name="PART_Icon"
+                      DockPanel.Dock="Left"
+                      Width="16"
+                      Height="16"
+                      Margin="0,1,8,0"
+                      VerticalAlignment="Top"
+                      Data="{StaticResource PfInfoBarInformationIcon}"
+                      Foreground="{DynamicResource PfInfo}"
+                      IsHitTestVisible="False" />
+            <!-- Read out when it changes, so a status that appears is heard rather than only seen.
+                 Selectable, because a message that names a fix - a path, a command - is one people
+                 copy. -->
+            <SelectableTextBlock Name="PART_Message"
+                                 Text="{TemplateBinding Message}"
+                                 TextWrapping="Wrap"
+                                 VerticalAlignment="Center"
+                                 AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
         </Border>
       </ControlTemplate>
     </Setter>
 
     <!-- Severity by property selector: no converter, and it follows a change at run time. -->
-    <Style Selector="^[Severity=Warning] /template/ TextBlock#PART_Message">
-      <Setter Property="Foreground" Value="{DynamicResource PfWarning}" />
+    <Style Selector="^[Severity=Success]">
+      <Style Selector="^ /template/ Border#PART_Root">
+        <Setter Property="Background" Value="{DynamicResource PfSuccessSubtle}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PfSuccess}" />
+      </Style>
+      <Style Selector="^ /template/ PathIcon#PART_Icon">
+        <Setter Property="Data" Value="{StaticResource PfInfoBarSuccessIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource PfSuccess}" />
+      </Style>
     </Style>
-    <Style Selector="^[Severity=Error] /template/ TextBlock#PART_Message">
-      <Setter Property="Foreground" Value="{DynamicResource PfDanger}" />
+    <Style Selector="^[Severity=Warning]">
+      <Style Selector="^ /template/ Border#PART_Root">
+        <Setter Property="Background" Value="{DynamicResource PfWarningSubtle}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PfWarning}" />
+      </Style>
+      <Style Selector="^ /template/ PathIcon#PART_Icon">
+        <Setter Property="Data" Value="{StaticResource PfInfoBarWarningIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource PfWarning}" />
+      </Style>
+      <Style Selector="^ /template/ SelectableTextBlock#PART_Message">
+        <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+      </Style>
+    </Style>
+    <Style Selector="^[Severity=Error]">
+      <Style Selector="^ /template/ Border#PART_Root">
+        <Setter Property="Background" Value="{DynamicResource PfDangerSubtle}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PfDanger}" />
+      </Style>
+      <Style Selector="^ /template/ PathIcon#PART_Icon">
+        <Setter Property="Data" Value="{StaticResource PfInfoBarErrorIcon}" />
+        <Setter Property="Foreground" Value="{DynamicResource PfDanger}" />
+      </Style>
+      <Style Selector="^ /template/ SelectableTextBlock#PART_Message">
+        <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+      </Style>
     </Style>
   </ControlTheme>
 

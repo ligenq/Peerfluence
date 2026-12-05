@@ -3654,16 +3654,7 @@ namespace Peerfluence.Properties {
                 return ResourceManager.GetString("Settings_Remote_Port", resourceCulture);
             }
         }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Changes here take effect the next time Peerfluence starts..
-        /// </summary>
-        public static string Settings_Remote_RestartHint {
-            get {
-                return ResourceManager.GetString("Settings_Remote_RestartHint", resourceCulture);
-            }
-        }
-        
+                
         /// <summary>
         ///   Looks up a localized string similar to Username.
         /// </summary>
@@ -4904,5 +4895,166 @@ namespace Peerfluence.Properties {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Not run for {0}: a .bat or .cmd script can&apos;t safely be given a quote, a percent sign or a line break, and its command line would contain one. Use a .ps1 script or a program instead..
+        /// </summary>
+        public static string CompletionAction_ErrorUnsafeForCommandScript {
+            get {
+                return ResourceManager.GetString("CompletionAction_ErrorUnsafeForCommandScript", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Listening on port {0}. Other machines can reach it..
+        /// </summary>
+        public static string Settings_Remote_Status_ListeningNetwork {
+            get {
+                return ResourceManager.GetString("Settings_Remote_Status_ListeningNetwork", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Listening on port {0}. Only this machine can reach it..
+        /// </summary>
+        public static string Settings_Remote_Status_ListeningLocal {
+            get {
+                return ResourceManager.GetString("Settings_Remote_Status_ListeningLocal", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not running: port {0} could not be opened, most likely because another program is using it. Choose another port..
+        /// </summary>
+        public static string Settings_Remote_Status_PortUnavailable {
+            get {
+                return ResourceManager.GetString("Settings_Remote_Status_PortUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reaching this from another machine needs a password as well as the username. Without one, remote control will not start..
+        /// </summary>
+        public static string Settings_Remote_NeedsPassword {
+            get {
+                return ResourceManager.GetString("Settings_Remote_NeedsPassword", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reaching this from another machine needs a username as well as the password. Without one, remote control will not start..
+        /// </summary>
+        public static string Settings_Remote_NeedsUsername {
+            get {
+                return ResourceManager.GetString("Settings_Remote_NeedsUsername", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Anything with more than one file gets a folder of its own in here, named when the metadata arrives..
+        /// </summary>
+        public static string AddTorrent_OwnFolderHint {
+            get {
+                return ResourceManager.GetString("AddTorrent_OwnFolderHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not run for {0}: the program path contains {1}, which a .bat or .cmd script can&apos;t safely be given. Change the path, or use a .ps1 script or a program instead..
+        /// </summary>
+        public static string CompletionAction_ErrorProgramUnsafeForCommandScript {
+            get {
+                return ResourceManager.GetString("CompletionAction_ErrorProgramUnsafeForCommandScript", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not run for {0}: the arguments contain {1}, which a .bat or .cmd script can&apos;t safely be given. Remove that character, or use a .ps1 script or a program instead..
+        /// </summary>
+        public static string CompletionAction_ErrorArgumentsUnsafeForCommandScript {
+            get {
+                return ResourceManager.GetString("CompletionAction_ErrorArgumentsUnsafeForCommandScript", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This won&apos;t run: the script&apos;s path contains {0}, which a .bat or .cmd script can&apos;t safely be given. Change the path, or use a .ps1 script or a program..
+        /// </summary>
+        public static string Settings_CompletionActionProgramUnsafe {
+            get {
+                return ResourceManager.GetString("Settings_CompletionActionProgramUnsafe", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This won&apos;t run: the arguments contain {0}, which a .bat or .cmd script can&apos;t safely be given. Remove that character, or use a .ps1 script or a program..
+        /// </summary>
+        public static string Settings_CompletionActionArgumentsUnsafe {
+            get {
+                return ResourceManager.GetString("Settings_CompletionActionArgumentsUnsafe", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to a quotation mark (&quot;).
+        /// </summary>
+        public static string CompletionAction_CharacterQuote {
+            get {
+                return ResourceManager.GetString("CompletionAction_CharacterQuote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to a percent sign (%).
+        /// </summary>
+        public static string CompletionAction_CharacterPercent {
+            get {
+                return ResourceManager.GetString("CompletionAction_CharacterPercent", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to a line break.
+        /// </summary>
+        public static string CompletionAction_CharacterLineBreak {
+            get {
+                return ResourceManager.GetString("CompletionAction_CharacterLineBreak", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to a control character.
+        /// </summary>
+        public static string CompletionAction_CharacterControl {
+            get {
+                return ResourceManager.GetString("CompletionAction_CharacterControl", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not running: Windows lets a program answer other machines on port {0} only with a URL reservation. Make one once, with the command below, in a terminal run as administrator..
+        /// </summary>
+        public static string Settings_Remote_Status_NeedsUrlReservation {
+            get {
+                return ResourceManager.GetString("Settings_Remote_Status_NeedsUrlReservation", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Earlier failures: {0}.
+        /// </summary>
+        public static string Notification_EarlierFailures {
+            get {
+                return ResourceManager.GetString("Notification_EarlierFailures", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Copy command.
+        /// </summary>
+        public static string Settings_Remote_CopyCommand {
+            get {
+                return ResourceManager.GetString("Settings_Remote_CopyCommand", resourceCulture);
+            }
+        }
     }
 }

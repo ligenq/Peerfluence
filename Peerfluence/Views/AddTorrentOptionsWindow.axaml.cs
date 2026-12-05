@@ -12,6 +12,22 @@ public partial class AddTorrentOptionsWindow : Window
     public AddTorrentOptionsWindow()
     {
         InitializeComponent();
+
+        // The view model holds back naming the folder while someone is typing in it, and only the
+        // view knows when that is.
+        if (this.FindControl<TextBox>("DownloadPathTextBox") is { } path)
+        {
+            path.GotFocus += (_, _) => SetEditingDownloadPath(true);
+            path.LostFocus += (_, _) => SetEditingDownloadPath(false);
+        }
+    }
+
+    private void SetEditingDownloadPath(bool editing)
+    {
+        if (_currentViewModel is { } model)
+        {
+            model.IsEditingDownloadPath = editing;
+        }
     }
 
     private void InitializeComponent()

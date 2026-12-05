@@ -39,22 +39,109 @@ public sealed class TransmissionRpcHostedService : IHostedService, IDisposable
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
+    /// <summary>
+    /// What the listener was bound to when it started. The credentials are read per request, so
+    /// this is what tells a cleared password on a listener open to the network apart from one on a
+    /// listener only this machine can reach, in the moment before the save that rebinds it.
+    /// </summary>
+    private bool _listensBeyondThisMachine;
+
+    private readonly RemoteControlStatus _status;
+
+    /// <summary>One start or stop at a time: a save can arrive while the last one is still binding.</summary>
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>What the listener was last started with, or tried to be; null before the first start.</summary>
+    private ListenerShape? _applied;
+
+    /// <summary>The settings that decide whether, where and to whom the listener answers.</summary>
+    private readonly record struct ListenerShape(bool Enabled, int Port, bool BeyondThisMachine, bool Usable);
+
     public TransmissionRpcHostedService(
         ITransmissionRpcHandler handler,
         IAppSettingsService settingsService,
+        RemoteControlStatus status,
         ILogger<TransmissionRpcHostedService> logger)
     {
         _handler = handler;
         _settingsService = settingsService;
+        _status = status;
         _logger = logger;
     }
 
-    public Task StartAsync(CancellationToken cancellationToken)
+    /// <remarks>
+    /// Rebound on every save that changes what it listens on, rather than at the next start. Asking
+    /// for a restart meant quitting with downloads running to try a different port, and finding out
+    /// only then that it was taken.
+    /// </remarks>
+    public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var settings = _settingsService.Current.Remote;
+        _settingsService.SettingsSaved += OnSettingsSavedAsync;
+        await ApplyAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _settingsService.SettingsSaved -= OnSettingsSavedAsync;
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await CloseListenerAsync().ConfigureAwait(false);
+            _applied = null;
+            _status.Report(RemoteControlState.Off);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    void IDisposable.Dispose()
+    {
+        _settingsService.SettingsSaved -= OnSettingsSavedAsync;
+        _cts?.Cancel();
+        _listener?.Close();
+        _cts?.Dispose();
+        _cts = null;
+        _listener = null;
+        _loop = null;
+        _gate.Dispose();
+    }
+
+    private Task OnSettingsSavedAsync(CancellationToken cancellationToken) => ApplyAsync(cancellationToken);
+
+    /// <summary>
+    /// Brings the listener in line with the settings, if they changed how it should listen. A new
+    /// username or password changes nothing here: those are read per request.
+    /// </summary>
+    private async Task ApplyAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var settings = _settingsService.Current.Remote;
+            var wanted = new ListenerShape(settings.Enabled, settings.Port, settings.AllowRemoteConnections, settings.IsUsable);
+            if (_applied == wanted)
+            {
+                return;
+            }
+
+            await CloseListenerAsync().ConfigureAwait(false);
+            _applied = wanted;
+            Open(settings);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private void Open(RemoteSettings settings)
+    {
         if (!settings.Enabled)
         {
-            return Task.CompletedTask;
+            _status.Report(RemoteControlState.Off);
+            return;
         }
 
         if (!settings.IsUsable)
@@ -63,7 +150,8 @@ public sealed class TransmissionRpcHostedService : IHostedService, IDisposable
             // the ability to add and delete downloads. Refused rather than served.
             _logger.LogWarning(
                 "Remote control not started: listening beyond this machine requires a username and password.");
-            return Task.CompletedTask;
+            _status.Report(RemoteControlState.RefusedWithoutCredentials, settings.Port);
+            return;
         }
 
         // Loopback unless told otherwise, and the prefix is the whole of the access control at this
@@ -71,29 +159,40 @@ public sealed class TransmissionRpcHostedService : IHostedService, IDisposable
         var host = settings.AllowRemoteConnections ? "+" : "localhost";
         var prefix = $"http://{host}:{settings.Port}{Path}/";
 
+        var listener = new HttpListener();
         try
         {
-            _listener = new HttpListener();
-            _listener.Prefixes.Add(prefix);
-            _listener.Start();
+            listener.Prefixes.Add(prefix);
+            listener.Start();
         }
         catch (HttpListenerException ex)
         {
-            // A port in use, or Windows refusing a non-loopback prefix without a URL reservation.
             // Neither is a reason to fail startup: the rest of the application works without this.
+            // Told apart, because the remedies are different: another port, or a reservation.
             _logger.LogError(ex, "Remote control could not listen on {Prefix}", prefix);
-            _listener = null;
-            return Task.CompletedTask;
+            listener.Close();
+            _status.Report(
+                ex.ErrorCode == AccessDenied && settings.AllowRemoteConnections
+                    ? RemoteControlState.NeedsUrlReservation
+                    : RemoteControlState.PortUnavailable,
+                settings.Port);
+            return;
         }
 
-        _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _loop = AcceptAsync(_cts.Token);
-
+        _listener = listener;
+        _listensBeyondThisMachine = settings.AllowRemoteConnections;
+        _cts = new CancellationTokenSource();
+        _loop = AcceptAsync(listener, _cts.Token);
+        _status.Report(RemoteControlState.Listening, settings.Port, _listensBeyondThisMachine);
         _logger.LogInformation("Remote control listening on {Prefix}", prefix);
-        return Task.CompletedTask;
     }
 
-    public async Task StopAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// What Windows answers for a prefix on every interface that no URL reservation covers.
+    /// </summary>
+    private const int AccessDenied = 5;
+
+    private async Task CloseListenerAsync()
     {
         _cts?.Cancel();
         _listener?.Close();
@@ -106,7 +205,7 @@ public sealed class TransmissionRpcHostedService : IHostedService, IDisposable
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Remote control loop ended with an exception during shutdown");
+                _logger.LogDebug(ex, "Remote control loop ended with an exception while closing");
             }
         }
 
@@ -116,26 +215,20 @@ public sealed class TransmissionRpcHostedService : IHostedService, IDisposable
         _loop = null;
     }
 
-    void IDisposable.Dispose()
+    /// <summary>
+    /// Accepts until its own listener closes. Given the listener rather than reading the field, which
+    /// a rebind points at the next one while this loop is still winding down.
+    /// </summary>
+    private async Task AcceptAsync(HttpListener listener, CancellationToken cancellationToken)
     {
-        _cts?.Cancel();
-        _listener?.Close();
-        _cts?.Dispose();
-        _cts = null;
-        _listener = null;
-        _loop = null;
-    }
-
-    private async Task AcceptAsync(CancellationToken cancellationToken)
-    {
-        while (!cancellationToken.IsCancellationRequested && _listener is { IsListening: true } listener)
+        while (!cancellationToken.IsCancellationRequested && listener.IsListening)
         {
             HttpListenerContext context;
             try
             {
                 context = await listener.GetContextAsync().ConfigureAwait(false);
             }
-            catch (Exception) when (cancellationToken.IsCancellationRequested || _listener is not { IsListening: true })
+            catch (Exception) when (cancellationToken.IsCancellationRequested || !listener.IsListening)
             {
                 return;
             }
@@ -156,10 +249,14 @@ public sealed class TransmissionRpcHostedService : IHostedService, IDisposable
         {
             var settings = _settingsService.Current.Remote;
 
-            if (!IsAuthorised(context, settings))
+            if (Admit(settings, _listensBeyondThisMachine, context.Request.Headers["Authorization"]) is { } refusal)
             {
-                context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
-                context.Response.AddHeader("WWW-Authenticate", "Basic realm=\"Peerfluence\"");
+                context.Response.StatusCode = (int)refusal;
+                if (refusal == HttpStatusCode.Unauthorized)
+                {
+                    context.Response.AddHeader("WWW-Authenticate", "Basic realm=\"Peerfluence\"");
+                }
+
                 context.Response.Close();
                 return;
             }
@@ -210,14 +307,31 @@ public sealed class TransmissionRpcHostedService : IHostedService, IDisposable
         }
     }
 
-    private static bool IsAuthorised(HttpListenerContext context, RemoteSettings settings)
+    /// <summary>
+    /// What a request is answered before anything it asks is looked at: refused outright, asked for
+    /// credentials, or, with <see langword="null"/>, let through.
+    /// </summary>
+    /// <param name="listensBeyondThisMachine">What the listener was bound to when it started.</param>
+    /// <param name="authorization">The request's Authorization header, if it sent one.</param>
+    internal static HttpStatusCode? Admit(RemoteSettings settings, bool listensBeyondThisMachine, string? authorization)
+    {
+        if (!settings.MayServe(listensBeyondThisMachine))
+        {
+            // The credentials were cleared after this listener opened to the network. Checking them
+            // as usual would now let anyone in, so nobody is until a restart rebinds it.
+            return HttpStatusCode.Forbidden;
+        }
+
+        return IsAuthorised(authorization, settings) ? null : HttpStatusCode.Unauthorized;
+    }
+
+    private static bool IsAuthorised(string? header, RemoteSettings settings)
     {
         if (!settings.RequiresAuthentication)
         {
             return true;
         }
 
-        var header = context.Request.Headers["Authorization"];
         if (header == null || !header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
         {
             return false;

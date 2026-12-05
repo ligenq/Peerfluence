@@ -35,7 +35,10 @@ public class InfoBar : TemplatedControl
         set => SetValue(MessageProperty, value);
     }
 
-    /// <summary>How much attention the message asks for, which sets the text colour.</summary>
+    /// <summary>
+    /// How much attention the message asks for: its icon, the tint of the bar, and whether a screen
+    /// reader breaks off to say it.
+    /// </summary>
     public ToastSeverity Severity
     {
         get => GetValue(SeverityProperty);

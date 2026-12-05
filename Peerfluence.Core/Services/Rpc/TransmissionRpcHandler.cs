@@ -470,12 +470,26 @@ public sealed class TransmissionRpcHandler : ITransmissionRpcHandler
 
     private string DownloadDirOf(ITorrent torrent)
     {
-        // The engine holds a path per torrent including its own folder; clients want the directory
-        // the download sits in, which is its parent.
+        // Clients find a download at downloadDir joined with its name. A torrent in its own folder
+        // sits in that folder's parent. One without - a single-file magnet, or a torrent added to a
+        // folder picked by hand - has its content directly in its path, so that path is the answer.
         var path = torrent.Files.DownloadPath;
-        return string.IsNullOrEmpty(path)
-            ? _settingsService.Current.Storage.DownloadPath
-            : Path.GetDirectoryName(path) ?? path;
+        if (string.IsNullOrEmpty(path))
+        {
+            return _settingsService.Current.Storage.DownloadPath;
+        }
+
+        // A single file is always at its path joined with its name: loose in the folder, as it is
+        // added now, or in a folder of its own, as it was before. So the path is the answer either
+        // way, and the name test below - which a file named like its folder would pass - is not asked.
+        if (torrent.GetAllFileInfo().Count == 1)
+        {
+            return path;
+        }
+
+        return TorrentFolder.IsOwnFolder(path, torrent.Name)
+            ? Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)) ?? path
+            : path;
     }
 
     private async Task<string> TorrentAddAsync(JsonElement arguments, int? tag, CancellationToken cancellationToken)
@@ -485,10 +499,11 @@ public sealed class TransmissionRpcHandler : ITransmissionRpcHandler
             StartImmediately = !(ReadBool(arguments, "paused") ?? false)
         };
 
-        if (ReadString(arguments, "download-dir") is { Length: > 0 } directory)
-        {
-            options.DownloadPath = directory;
-        }
+        // download-dir is the folder a client expects to find the torrent in, under its name, which
+        // is what downloadDir reports back. The engine puts files directly in the path it is given,
+        // so a torrent gets its own folder inside this one. A magnet is given the folder itself
+        // and moved into its own folder there once its metadata names it.
+        var directory = ReadString(arguments, "download-dir") is { Length: > 0 } requested ? requested : null;
 
         ITorrent added;
         if (ReadString(arguments, "metainfo") is { Length: > 0 } metainfo)
@@ -503,16 +518,21 @@ public sealed class TransmissionRpcHandler : ITransmissionRpcHandler
                 return Failure("metainfo is not valid base64", tag);
             }
 
-            added = await _torrentService.AddTorrentAsync(TorrentFile.Parse(bytes), options, cancellationToken)
+            added = await AddTorrentUnderAsync(TorrentFile.Parse(bytes), directory, options, cancellationToken)
                 .ConfigureAwait(false);
         }
         else if (ReadString(arguments, "filename") is { Length: > 0 } filename)
         {
-            added = filename.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)
-                ? await _torrentService.AddMagnetAsync(filename, options, cancellationToken).ConfigureAwait(false)
-                : filename.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-                    ? await _torrentService.AddTorrentFromUrlAsync(filename, options, cancellationToken).ConfigureAwait(false)
-                    : await _torrentService.AddTorrentFileAsync(filename, options, cancellationToken).ConfigureAwait(false);
+            if (filename.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+            {
+                options.DownloadPath = directory;
+                added = await _torrentService.AddMagnetAsync(filename, options, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var torrentFile = await _torrentService.LoadTorrentAsync(filename, cancellationToken).ConfigureAwait(false);
+                added = await AddTorrentUnderAsync(torrentFile, directory, options, cancellationToken).ConfigureAwait(false);
+            }
         }
         else
         {
@@ -533,6 +553,21 @@ public sealed class TransmissionRpcHandler : ITransmissionRpcHandler
             writer.WriteString("hashString", added.PrimaryHash().ToHexString());
             writer.WriteEndObject();
         });
+    }
+
+    private Task<ITorrent> AddTorrentUnderAsync(
+        TorrentFile torrentFile,
+        string? directory,
+        AddTorrentOptions options,
+        CancellationToken cancellationToken)
+    {
+        // Without a directory the service picks the default folder, and lays it out the same way.
+        // With one, the torrent is wherever download-dir joined with its name says, as in Transmission:
+        // a folder of its own for several files, and the directory itself for one, whose name is the
+        // file. A folder for that one too put it at download-dir/name/name, where neither a client
+        // nor a seeder that already has the file there would look.
+        options.DownloadPath = directory is null ? null : TorrentFolder.For(directory, torrentFile);
+        return _torrentService.AddTorrentAsync(torrentFile, options, cancellationToken);
     }
 
     private async Task<string> TorrentRemoveAsync(JsonElement arguments, int? tag, CancellationToken cancellationToken)

@@ -688,6 +688,40 @@ public sealed class TorrentServiceTests
         Assert.Equal(Path.Combine(Path.GetTempPath(), "peerfluence-default-root"), Path.GetDirectoryName(Path.GetFullPath(path)));
     }
 
+    /// <summary>
+    /// A category's folder or a Transmission client's download-dir is chosen before a magnet has a
+    /// name, the same as the default folder. Only the default one used to be moved out of, so a
+    /// magnet added anywhere else unpacked its files loose among the other downloads there.
+    /// </summary>
+    [Fact]
+    public async Task PublishAlert_MetadataInitialized_MovesAMagnetOutOfAnySharedFolder()
+    {
+        var (sut, torrent, moved) = MovingTorrent();
+        var category = Path.Combine(Path.GetTempPath(), "peerfluence-movies");
+        torrent.Files.DownloadPath.Returns(category);
+
+        sut.PublishAlert(new SimpleMetadataAlert { Id = AlertId.MetadataInitialized, Torrent = torrent }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Path.Combine(category, "Ubuntu ISO"), await moved.Task.WaitAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// A shared folder can happen to have the torrent's name: a category called Linux and a torrent
+    /// called linux. Taking the name to mean the folder was the torrent's own left its files loose
+    /// among the other downloads there.
+    /// </summary>
+    [Fact]
+    public async Task PublishAlert_MetadataInitialized_MovesAMagnetOutOfASharedFolderWithItsName()
+    {
+        var (sut, torrent, moved) = MovingTorrent();
+        var category = Path.Combine(Path.GetTempPath(), "ubuntu iso");
+        torrent.Files.DownloadPath.Returns(category);
+
+        sut.PublishAlert(new SimpleMetadataAlert { Id = AlertId.MetadataInitialized, Torrent = torrent }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Path.Combine(category, "Ubuntu ISO"), await moved.Task.WaitAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task Add_WithNoFolderChosen_KeepsAHostileNameInsideTheDownloadFolder()
     {
@@ -697,11 +731,33 @@ public sealed class TorrentServiceTests
         AddTorrentOptions? used = null;
         engine.AddTorrentAsync(Arg.Any<TorrentFile>(), Arg.Do<AddTorrentOptions>(o => used = o), Arg.Any<CancellationToken>())
             .Returns(Substitute.For<ITorrent>());
-        var hostile = new TorrentFileBuilder().WithName("..\\..\\Startup").AddFile("file.bin", new byte[20]).Build();
+        // Two files, so it gets a folder of its own, and that folder is named after the torrent.
+        var hostile = new TorrentFileBuilder().WithName("..\\..\\Startup").AddFile("a.bin", new byte[20]).AddFile("b.bin", new byte[20]).Build();
 
         await Sut(engine).AddTorrentAsync(hostile, new AddTorrentOptions { StartImmediately = false }, TestContext.Current.CancellationToken);
 
         Assert.Equal(defaultRoot, Path.GetDirectoryName(Path.GetFullPath(used!.DownloadPath!)));
+    }
+
+    /// <summary>
+    /// One file is its own name, so it goes in the download folder itself. Given a folder of its own,
+    /// it sat at Downloads/name/name, and a Transmission client told it was in Downloads found a folder
+    /// where it looked for the file.
+    /// </summary>
+    [Fact]
+    public async Task Add_WithNoFolderChosen_PutsASingleFileDirectlyInTheDownloadFolder()
+    {
+        var engine = Substitute.For<IClientEngine>();
+        var defaultRoot = Path.Combine(Path.GetTempPath(), "peerfluence-default-root");
+        engine.Settings.Returns(new Settings { Files = { DefaultDownloadPath = defaultRoot } });
+        AddTorrentOptions? used = null;
+        engine.AddTorrentAsync(Arg.Any<TorrentFile>(), Arg.Do<AddTorrentOptions>(o => used = o), Arg.Any<CancellationToken>())
+            .Returns(Substitute.For<ITorrent>());
+        var single = new TorrentFileBuilder().WithName("ubuntu.iso").AddFile("ubuntu.iso", new byte[20]).Build();
+
+        await Sut(engine).AddTorrentAsync(single, new AddTorrentOptions { StartImmediately = false }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(defaultRoot, used!.DownloadPath);
     }
 
     private static (TorrentService Sut, ITorrent Torrent, TaskCompletionSource<string> Moved) MovingTorrent(IAppMessenger? messenger = null)

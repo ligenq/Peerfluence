@@ -1177,6 +1177,9 @@ Peerfluence licensieras under MIT-licensen. Genom att installera eller använda 
   <data name="CompletionAction_ErrorWorkingDirectoryNotFound" xml:space="preserve">
     <value>Arbetskatalogen för slutförandeåtgärden hittades inte: {0}</value>
   </data>
+  <data name="CompletionAction_ErrorUnsafeForCommandScript" xml:space="preserve">
+    <value>Kördes inte för {0}: ett .bat- eller .cmd-skript kan inte säkert ges citattecken, procenttecken eller radbrytningar, och dess kommandorad skulle innehålla något av dem. Använd ett .ps1-skript eller ett program i stället.</value>
+  </data>
   <data name="CompletionAction_ErrorCouldNotStart" xml:space="preserve">
     <value>Slutförandeåtgärden kunde inte startas.</value>
   </data>
@@ -1392,9 +1395,6 @@ Peerfluence licensieras under MIT-licensen. Genom att installera eller använda 
   </data>
   <data name="Settings_Remote_NeedsCredentials" xml:space="preserve">
     <value>Att nå detta från en annan dator kräver användarnamn och lösenord. Utan dem startar inte fjärrstyrningen.</value>
-  </data>
-  <data name="Settings_Remote_RestartHint" xml:space="preserve">
-    <value>Ändringar här träder i kraft nästa gång Peerfluence startar.</value>
   </data>
   <data name="Settings_Search_ProwlarrNeedsIndexerId" xml:space="preserve">
     <value>Adressen ifylld, men ersätt 1:an med din indexerares id - Prowlarr ger varje indexerare en egen adress och har ingen gemensam. Id:t syns i adressfältet när du öppnar en indexerare i Prowlarr.</value>
@@ -1719,5 +1719,56 @@ Peerfluence licensieras under MIT-licensen. Genom att installera eller använda 
   </data>
   <data name="Simple_MoreActions" xml:space="preserve">
     <value>Fler åtgärder för {0}</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningNetwork" xml:space="preserve">
+    <value>Lyssnar på port {0}. Andra datorer kan nå den.</value>
+  </data>
+  <data name="Settings_Remote_Status_ListeningLocal" xml:space="preserve">
+    <value>Lyssnar på port {0}. Bara den här datorn kan nå den.</value>
+  </data>
+  <data name="Settings_Remote_Status_PortUnavailable" xml:space="preserve">
+    <value>Körs inte: port {0} kunde inte öppnas, troligen för att ett annat program använder den. Välj en annan port.</value>
+  </data>
+  <data name="Settings_Remote_NeedsPassword" xml:space="preserve">
+    <value>Åtkomst från en annan dator kräver ett lösenord utöver användarnamnet. Utan det startar inte fjärrstyrningen.</value>
+  </data>
+  <data name="Settings_Remote_NeedsUsername" xml:space="preserve">
+    <value>Åtkomst från en annan dator kräver ett användarnamn utöver lösenordet. Utan det startar inte fjärrstyrningen.</value>
+  </data>
+  <data name="AddTorrent_OwnFolderHint" xml:space="preserve">
+    <value>Allt med mer än en fil får en egen mapp här, namngiven när metadata har kommit.</value>
+  </data>
+  <data name="CompletionAction_ErrorProgramUnsafeForCommandScript" xml:space="preserve">
+    <value>Kördes inte för {0}: programmets sökväg innehåller {1}, som inte säkert kan ges till ett .bat- eller .cmd-skript. Ändra sökvägen, eller använd ett .ps1-skript eller ett program i stället.</value>
+  </data>
+  <data name="CompletionAction_ErrorArgumentsUnsafeForCommandScript" xml:space="preserve">
+    <value>Kördes inte för {0}: argumenten innehåller {1}, som inte säkert kan ges till ett .bat- eller .cmd-skript. Ta bort tecknet, eller använd ett .ps1-skript eller ett program i stället.</value>
+  </data>
+  <data name="Settings_CompletionActionProgramUnsafe" xml:space="preserve">
+    <value>Körs inte: skriptets sökväg innehåller {0}, som inte säkert kan ges till ett .bat- eller .cmd-skript. Ändra sökvägen, eller använd ett .ps1-skript eller ett program.</value>
+  </data>
+  <data name="Settings_CompletionActionArgumentsUnsafe" xml:space="preserve">
+    <value>Körs inte: argumenten innehåller {0}, som inte säkert kan ges till ett .bat- eller .cmd-skript. Ta bort tecknet, eller använd ett .ps1-skript eller ett program.</value>
+  </data>
+  <data name="CompletionAction_CharacterQuote" xml:space="preserve">
+    <value>ett citattecken (")</value>
+  </data>
+  <data name="CompletionAction_CharacterPercent" xml:space="preserve">
+    <value>ett procenttecken (%)</value>
+  </data>
+  <data name="CompletionAction_CharacterLineBreak" xml:space="preserve">
+    <value>en radbrytning</value>
+  </data>
+  <data name="CompletionAction_CharacterControl" xml:space="preserve">
+    <value>ett styrtecken</value>
+  </data>
+  <data name="Settings_Remote_Status_NeedsUrlReservation" xml:space="preserve">
+    <value>Körs inte: Windows låter bara ett program svara andra datorer på port {0} med en URL-reservation. Skapa den en gång med kommandot nedan, i en terminal som körs som administratör.</value>
+  </data>
+  <data name="Notification_EarlierFailures" xml:space="preserve">
+    <value>Tidigare fel: {0}</value>
+  </data>
+  <data name="Settings_Remote_CopyCommand" xml:space="preserve">
+    <value>Kopiera kommandot</value>
   </data>
 </root>
