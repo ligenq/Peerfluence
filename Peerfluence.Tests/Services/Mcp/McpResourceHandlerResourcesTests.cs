@@ -68,7 +68,7 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
     }
 
     private static string ErrorCode(string json) =>
-        JsonDocument.Parse(json).RootElement.GetProperty("Code").GetString() ?? string.Empty;
+        JsonElement.Parse(json).GetProperty("Code").GetString() ?? string.Empty;
 
     [Fact]
     public async Task EngineStatistics_ReportLifetimeTotalsFromTheSameSnapshot()
@@ -96,7 +96,7 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
     {
         var json = await HandlerWith().GetActiveTorrentsAsync();
 
-        Assert.Equal(JsonValueKind.Array, JsonDocument.Parse(json).RootElement.ValueKind);
+        Assert.Equal(JsonValueKind.Array, JsonElement.Parse(json).ValueKind);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
     {
         var json = await HandlerWith(Torrent()).GetActiveTorrentsAsync();
 
-        var first = JsonDocument.Parse(json).RootElement.EnumerateArray().Single();
+        var first = JsonElement.Parse(json).EnumerateArray().Single();
         Assert.Equal("A Torrent", first.GetProperty("Name").GetString());
         Assert.Equal(Hash, first.GetProperty("Hash").GetString());
     }
@@ -136,8 +136,8 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
     {
         var json = await HandlerWith().GetRecentAlertsAsync();
 
-        Assert.Equal(JsonValueKind.Array, JsonDocument.Parse(json).RootElement.ValueKind);
-        Assert.Empty(JsonDocument.Parse(json).RootElement.EnumerateArray());
+        Assert.Equal(JsonValueKind.Array, JsonElement.Parse(json).ValueKind);
+        Assert.Empty(JsonElement.Parse(json).EnumerateArray());
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
     {
         var json = await HandlerWith(Torrent()).GetTorrentFilesAsync(Hash);
 
-        Assert.Equal(JsonValueKind.Array, JsonDocument.Parse(json).RootElement.ValueKind);
+        Assert.Equal(JsonValueKind.Array, JsonElement.Parse(json).ValueKind);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
     {
         var json = await HandlerWith(Torrent()).GetTorrentPeersAsync(Hash);
 
-        Assert.Equal(JsonValueKind.Array, JsonDocument.Parse(json).RootElement.ValueKind);
+        Assert.Equal(JsonValueKind.Array, JsonElement.Parse(json).ValueKind);
     }
 
     public void Dispose()
@@ -206,7 +206,7 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
         Send("Ubuntu ISO");
 
         var json = await handler.GetRecentAlertsAsync();
-        Assert.Single(JsonDocument.Parse(json).RootElement.EnumerateArray());
+        Assert.Single(JsonElement.Parse(json).EnumerateArray());
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class McpResourceHandlerResourcesTests : IDisposable
         Send("Ubuntu ISO");
 
         var json = await handler.GetRecentAlertsAsync();
-        Assert.Empty(JsonDocument.Parse(json).RootElement.EnumerateArray());
+        Assert.Empty(JsonElement.Parse(json).EnumerateArray());
     }
 
     [Fact]

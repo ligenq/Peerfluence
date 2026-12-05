@@ -279,11 +279,9 @@ public class DownloadsViewModelTests
 
         try
         {
-            var run = sut.AddMagnetCommand.ExecuteAsync(null);
-            var finished = await Task.WhenAny(
-                run, Task.Delay(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
-
-            Assert.Same(run, finished);
+            // Throws a TimeoutException, failing the test, if the command never comes back.
+            await sut.AddMagnetCommand.ExecuteAsync(null)
+                .WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
         }
         finally
         {

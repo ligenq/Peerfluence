@@ -1509,15 +1509,19 @@ public sealed class DownloadsViewModel : ViewModelBase, IFeatureViewModel, ITorr
             var clipboard = _topLevelService.GetClipboard();
             var read = clipboard.TryGetTextAsync();
 
-            if (await Task.WhenAny(read, Task.Delay(ClipboardReadTimeout)).ConfigureAwait(true) != read)
+            try
+            {
+                // WaitAsync rather than racing a Task.Delay, whose timer ran on for the full timeout
+                // after every read that answered at once - which is nearly all of them.
+                return (await read.WaitAsync(ClipboardReadTimeout).ConfigureAwait(true))?.Trim();
+            }
+            catch (TimeoutException ex) when (ex.IsFromWaitingFor(read))
             {
                 // Abandoned rather than cancelled, for want of any way to cancel it. Its result is
                 // still observed, so a failure arriving later is not an unobserved exception.
                 _ = read.ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
                 return null;
             }
-
-            return (await read.ConfigureAwait(true))?.Trim();
         }
         catch (InvalidOperationException)
         {

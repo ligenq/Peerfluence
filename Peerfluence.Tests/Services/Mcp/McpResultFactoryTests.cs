@@ -57,7 +57,7 @@ public sealed class McpResultFactoryTests
     }
 
     private static JsonElement Body(ModelContextProtocol.Protocol.CallToolResult result) =>
-        JsonDocument.Parse(TextOf(result)).RootElement;
+        JsonElement.Parse(TextOf(result));
 
     private static string TextOf(ModelContextProtocol.Protocol.CallToolResult result)
     {
