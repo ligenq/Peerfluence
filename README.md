@@ -436,7 +436,6 @@ the unit/headless test suite on Windows and Linux and can create a combined GitH
 - `Testing`: AI-executable UI test cases and fixtures.
 - `ReleasePackaging`: Windows and Linux packaging scripts and instructions.
 - `DebuggerApp`: local helper/debug harness.
-- `tools/DumpAnalyzer`: managed memory dump analysis helper.
 
 ## Notes
 

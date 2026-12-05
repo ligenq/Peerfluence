@@ -34,7 +34,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Peerfluence\Peerfluence.csproj" />
     <ProjectReference Include="..\Peerfluence.Core\Peerfluence.Core.csproj" />
-    <ProjectReference Include="..\tools\DumpAnalyzer\DumpAnalyzer.csproj" />
   </ItemGroup>
 
 </Project>
