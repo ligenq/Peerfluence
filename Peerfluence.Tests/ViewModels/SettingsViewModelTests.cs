@@ -9,12 +9,7 @@ using Peerfluence.ViewModels;
 
 namespace Peerfluence.Tests.ViewModels;
 
-/// <summary>
-/// In the same collection as everything else that touches process-wide state, because this class
-/// changes the application's language: applying a culture is global, and a class reading localized
-/// display names in parallel with this one reads whichever language happened to be in force.
-/// </summary>
-[Collection("Messenger")]
+[Collection("Localization")]
 public class SettingsViewModelTests
 {
     [Fact]
